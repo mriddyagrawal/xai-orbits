@@ -1,0 +1,264 @@
+{
+  "dt_nominal": 0.2,
+  "dt_effective": 0.20202020202020202,
+  "upstream_commit": "d1e37bd3597ae507b1726e10d9b40ff942606ab3",
+  "sets": {
+    "train": {
+      "n_orbits": 20000,
+      "points_per_orbit": 100,
+      "x_range": [
+        -3.5362110137939453,
+        3.517057418823242
+      ],
+      "y_range": [
+        -3.4441308975219727,
+        3.48103928565979
+      ],
+      "r_range": [
+        0.10324256702359869,
+        3.5663745802174485
+      ],
+      "a_range": [
+        0.5001642806,
+        1.9998501442
+      ],
+      "e_range": [
+        3.44632e-05,
+        0.7999543434
+      ],
+      "r_percentiles_1_50_99": [
+        0.33334468143593643,
+        1.2938221186588987,
+        2.9961363035623623
+      ],
+      "period_range": [
+        2.222536378215253,
+        17.769534414717704
+      ],
+      "points_per_period_range": [
+        11.001555072165504,
+        87.95919535285263
+      ],
+      "seeds": [
+        1,
+        2
+      ],
+      "requested_a_range": [
+        0.5,
+        2.0
+      ],
+      "requested_e_range": [
+        0.0,
+        0.8
+      ],
+      "sha256": {
+        "trajectories_chunk_000000.pt": "d0bf0000cc30c6a020bd1962da5ea56a0754620c68d2de31fb1afaaf0a01138c",
+        "trajectories_chunk_000001.pt": "f1898052ef5d70863bfcc56d7f8e524163b0e1680e224b32fb43ca95ef78cce6"
+      }
+    },
+    "in_range_test": {
+      "n_orbits": 1000,
+      "points_per_orbit": 100,
+      "x_range": [
+        -3.294926643371582,
+        3.3216452598571777
+      ],
+      "y_range": [
+        -3.4626407623291016,
+        3.3668956756591797
+      ],
+      "r_range": [
+        0.1147213396318429,
+        3.4939585995359557
+      ],
+      "a_range": [
+        0.500101584129,
+        1.99939682805
+      ],
+      "e_range": [
+        0.00211359968802,
+        0.799749713019
+      ],
+      "r_percentiles_1_50_99": [
+        0.3254764782054124,
+        1.2785955238686584,
+        2.9457954492673952
+      ],
+      "period_range": [
+        2.22211849306,
+        17.7634928918
+      ],
+      "points_per_period_range": [
+        10.999486540647,
+        87.92928981441
+      ],
+      "max_rel_energy_drift": 4.38147355143e-07,
+      "seed": 101,
+      "requested_a_range": [
+        0.5,
+        2.0
+      ],
+      "requested_e_range": [
+        0.0,
+        0.8
+      ],
+      "description": "fresh orbits from the training distribution",
+      "sha256": {
+        "trajectories.npy": "9f6a40fb55d9cfcaa12a3980e7ddb05d38cd00e010a54b832a670d872a88a67d"
+      }
+    },
+    "ood_wide": {
+      "n_orbits": 1000,
+      "points_per_orbit": 100,
+      "x_range": [
+        -6.029392242431641,
+        5.751327037811279
+      ],
+      "y_range": [
+        -5.862845420837402,
+        5.790450096130371
+      ],
+      "r_range": [
+        0.433222559244761,
+        6.16047498447632
+      ],
+      "a_range": [
+        2.00022777436,
+        3.49909683034
+      ],
+      "e_range": [
+        0.00172773570833,
+        0.797781243429
+      ],
+      "r_percentiles_1_50_99": [
+        0.9840658857833945,
+        3.094779580468679,
+        5.526293065538358
+      ],
+      "period_range": [
+        17.7745677636,
+        41.1257479638
+      ],
+      "points_per_period_range": [
+        87.98411042982,
+        203.57245242081
+      ],
+      "max_rel_energy_drift": 3.51593334514e-07,
+      "seed": 102,
+      "requested_a_range": [
+        2.0,
+        3.5
+      ],
+      "requested_e_range": [
+        0.0,
+        0.8
+      ],
+      "description": "larger orbits: positions beyond the training box",
+      "sha256": {
+        "trajectories.npy": "076b8ccb0e8d1200a1fec66b86efa3573cc5e25de7adeef7cb43c26f48d072a7"
+      }
+    },
+    "ood_tight": {
+      "n_orbits": 1000,
+      "points_per_orbit": 100,
+      "x_range": [
+        -0.8747421503067017,
+        0.8853824138641357
+      ],
+      "y_range": [
+        -0.7851114869117737,
+        0.814889132976532
+      ],
+      "r_range": [
+        0.06653336156978086,
+        0.8860446020114601
+      ],
+      "a_range": [
+        0.300006177234,
+        0.499923230284
+      ],
+      "e_range": [
+        0.00115143693241,
+        0.796568270676
+      ],
+      "r_percentiles_1_50_99": [
+        0.13470977611253848,
+        0.4352434955433433,
+        0.7814660507808011
+      ],
+      "period_range": [
+        1.03246458577,
+        2.22092987042
+      ],
+      "points_per_period_range": [
+        5.110699699561501,
+        10.993602858579
+      ],
+      "max_rel_energy_drift": 1.19520993356e-06,
+      "seed": 103,
+      "requested_a_range": [
+        0.3,
+        0.5
+      ],
+      "requested_e_range": [
+        0.0,
+        0.8
+      ],
+      "description": "smaller orbits: closer to the sun, larger accelerations",
+      "sha256": {
+        "trajectories.npy": "6566d187e53c8ec97f6f40e1b6e27d13e3d948b20dfd60d2fc3cc1b3b1c4d435"
+      }
+    },
+    "ood_ecc": {
+      "n_orbits": 1000,
+      "points_per_orbit": 100,
+      "x_range": [
+        -3.698730707168579,
+        3.7364118099212646
+      ],
+      "y_range": [
+        -3.8408989906311035,
+        3.732408046722412
+      ],
+      "r_range": [
+        0.025771259074407298,
+        3.8524318760514698
+      ],
+      "a_range": [
+        0.500500476948,
+        1.99345463003
+      ],
+      "e_range": [
+        0.800329112334,
+        0.949981080873
+      ],
+      "r_percentiles_1_50_99": [
+        0.1292828233888805,
+        1.5809185924541866,
+        3.563101742370983
+      ],
+      "period_range": [
+        2.22477764431,
+        17.6843622319
+      ],
+      "points_per_period_range": [
+        11.0126493393345,
+        87.537593047905
+      ],
+      "max_rel_energy_drift": 1.68610000236e-06,
+      "seed": 104,
+      "requested_a_range": [
+        0.5,
+        2.0
+      ],
+      "requested_e_range": [
+        0.8,
+        0.95
+      ],
+      "description": "more eccentric orbits than any in training",
+      "sha256": {
+        "trajectories.npy": "3ad96ef1ff357ed1959746d392f3fe68be59e2439fedb03d492fbd26f4ab968f"
+      }
+    }
+  }
+}
