@@ -1,0 +1,9 @@
+subject,weights,component,n_fit_rows,loss_of_returned_formula,loss_of_newtons_law,newtons_law_has_lower_loss,returned_complexity
+truth,uniform,ax,3000,0.006565658608951465,0.006411762911549155,True,19
+truth,uniform,ay,3000,0.00553959187887153,0.005186524752948082,True,14
+ctx2_seed1_nf,inverse error variance,ax,3000,0.005185568037313918,0.004701915167232185,True,14
+ctx2_seed1_nf,inverse error variance,ay,3000,0.004592265302813833,0.004306449800146517,True,14
+ctx2_seed2_nf,inverse error variance,ax,3000,0.005386626773978499,0.0047869792051820305,True,14
+ctx2_seed2_nf,inverse error variance,ay,3000,0.004016647583430036,0.0040167001774104975,False,11
+ctx2_seed3_nf,inverse error variance,ax,3000,0.005598223532896284,0.009778613471490467,False,18
+ctx2_seed3_nf,inverse error variance,ay,3000,0.005878997566038498,0.005558672081445611,True,14
