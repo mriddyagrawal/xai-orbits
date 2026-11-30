@@ -1,0 +1,3 @@
+subject,kind,fit_dataset,library,protocol,component,selected_seed,loss,complexity,equation,per_seed_losses,simplified
+truth,truth,big_in_range,A,weighted_resolved,ax,1,3.7843938e-07,16,x / (-0.0022147477 - (sqrt(square(y) + square(x)) * (square(x) + square(y)))),"{""0"": 1.5010881e-06, ""1"": 3.7843938e-07, ""2"": 2.1134483e-06}",-x/((x**2 + y**2)**(3/2) + 0.002215)
+truth,truth,big_in_range,A,weighted_resolved,ay,1,4.491528e-07,11,y / (-0.0013501806 - cube(sqrt(square(x) + square(y)))),"{""0"": 2.688561e-06, ""1"": 4.491528e-07, ""2"": 4.4915282e-07}",-y/((x**2 + y**2)**(3/2) + 0.00135)
