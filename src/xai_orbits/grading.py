@@ -124,9 +124,17 @@ def simplified(expr: sp.Expr | str, digits: int = 4, seconds: float = 20.0) -> s
 # Correctness: is the formula an inverse-square central force?
 # ---------------------------------------------------------------------------
 
-def polar_grid(r_range=GRID_R_RANGE, n_r: int = GRID_N_R, n_theta: int = GRID_N_THETA):
-    """Test positions: log-spaced radii times evenly spaced angles. Returns (x, y, r) flat arrays."""
-    radii = np.geomspace(r_range[0], r_range[1], n_r)
+def grid_radii(r_range=GRID_R_RANGE, n_r: int = GRID_N_R) -> np.ndarray:
+    return np.geomspace(r_range[0], r_range[1], n_r)
+
+
+def polar_grid(r_range=GRID_R_RANGE, n_r: int = GRID_N_R, n_theta: int = GRID_N_THETA,
+               radii: np.ndarray | None = None):
+    """Test positions: log-spaced radii times evenly spaced angles. Returns (x, y, r) flat arrays.
+
+    Pass ``radii`` to use an explicit set of radii (e.g. only the resolved ones).
+    """
+    radii = grid_radii(r_range, n_r) if radii is None else np.asarray(radii, dtype=np.float64)
     theta = np.arange(n_theta) * 2.0 * np.pi / n_theta
     rr, tt = np.meshgrid(radii, theta, indexing="ij")
     return (rr * np.cos(tt)).ravel(), (rr * np.sin(tt)).ravel(), rr.ravel()
@@ -164,9 +172,11 @@ def reference_power_law(r: np.ndarray, a_fd: np.ndarray, r_range=GRID_R_RANGE) -
 
 
 def correctness(formula: Formula, p_ref: float, k_ref: float, r_range=GRID_R_RANGE,
-                n_r: int = GRID_N_R, n_theta: int = GRID_N_THETA) -> dict:
+                n_r: int = GRID_N_R, n_theta: int = GRID_N_THETA,
+                radii: np.ndarray | None = None) -> dict:
     """The three-part correctness test on a polar grid."""
-    gx, gy, gr = polar_grid(r_range, n_r, n_theta)
+    gx, gy, gr = polar_grid(r_range, n_r, n_theta, radii)
+    r_range = (float(gr.min()), float(gr.max()))
     out = formula(gx, gy)
     finite = np.all(np.isfinite(out), axis=-1)
     cosine = mean_cosine_to_center(out, gx, gy)
@@ -271,3 +281,22 @@ def quick_checks(x: np.ndarray, y: np.ndarray, acc: np.ndarray) -> dict:
         "mean_cosine": mean_cosine_to_center(np.asarray(acc, dtype=np.float64), x, y),
         "slope_is_inverse_square": bool(np.isfinite(p) and P_WINDOW[0] <= p <= P_WINDOW[1]),
     }
+
+
+# ---------------------------------------------------------------------------
+# The four outcomes (PREREGISTRATION.md, section 7)
+# ---------------------------------------------------------------------------
+
+def outcome(learned: bool, faithful: bool, correct: bool) -> str:
+    """Map (model learned the law, formula faithful, formula correct) to one of the four outcomes."""
+    if learned and correct and faithful:
+        return "Discovery works"
+    if learned and not correct:
+        return "Learned but hidden"
+    if learned and correct and not faithful:
+        return "Explanation unfaithful (right law, not shown to be the model's)"
+    if not learned and correct and not faithful:
+        return "Explanation unfaithful (describes the world, not the model)"
+    if not learned and not correct:
+        return "Never learned (and the explanation says so)" if faithful else "Never learned (nothing found)"
+    return "Inconsistent: faithful and correct for a model that did not learn"

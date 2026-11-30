@@ -48,12 +48,12 @@ def expand(names: list[str]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def collect(subjects, dataset, libraries, protocols, results_dir: Path) -> int:
+def collect(subjects, dataset, libraries, protocols, results_dir: Path, task_dir: Path = TASK_DIR) -> int:
     done = 0
     for s in subjects:
         for lib in libraries:
             for p in protocols:
-                run = symreg.collect_run(s, dataset, lib, p, TASK_DIR)
+                run = symreg.collect_run(s, dataset, lib, p, task_dir)
                 if run is None:
                     continue
                 out = results_dir / dataset / s
@@ -72,6 +72,7 @@ def main() -> None:
     parser.add_argument("--libraries", nargs="+", default=["A", "B"], choices=["A", "B"])
     parser.add_argument("--protocols", nargs="+", default=["weighted", "as_written"],
                         choices=list(symreg.PROTOCOLS))
+    parser.add_argument("--task-dir", type=Path, default=TASK_DIR)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR / "symreg")
@@ -85,7 +86,7 @@ def main() -> None:
         raise SystemExit(f"No readout table for {missing} on {args.dataset}; run scripts/run_readout.py")
 
     tasks = symreg.make_tasks(subjects, args.dataset, args.libraries, args.protocols)
-    todo = [t for t in tasks if not symreg.task_path(t, TASK_DIR).exists()]
+    todo = [t for t in tasks if not symreg.task_path(t, args.task_dir).exists()]
     # Longest first: library B and the 400-iteration protocol dominate the wall time.
     todo.sort(key=lambda t: (t["library"] != "B", t["protocol"] != "weighted"))
     print(f"{len(tasks)} searches, {len(tasks) - len(todo)} already done, {len(todo)} to run "
@@ -94,7 +95,7 @@ def main() -> None:
     if todo and not args.collect_only:
         t0 = time.time()
         with ProcessPoolExecutor(max_workers=args.workers, mp_context=get_context("spawn")) as pool:
-            futures = {pool.submit(symreg.run_task, t, str(args.data_dir), str(TASK_DIR), str(SCRATCH_DIR)): t
+            futures = {pool.submit(symreg.run_task, t, str(args.data_dir), str(args.task_dir), str(SCRATCH_DIR)): t
                        for t in todo}
             for i, fut in enumerate(as_completed(futures), 1):
                 t = futures[fut]
@@ -106,7 +107,7 @@ def main() -> None:
                 except Exception as exc:  # keep going; the failure is visible and the task stays undone
                     print(f"[{i}/{len(todo)}] FAILED {t}: {exc!r}", flush=True)
 
-    n = collect(subjects, args.dataset, args.libraries, args.protocols, args.results_dir)
+    n = collect(subjects, args.dataset, args.libraries, args.protocols, args.results_dir, args.task_dir)
     print(f"collected {n} complete runs into {args.results_dir / args.dataset}")
 
 

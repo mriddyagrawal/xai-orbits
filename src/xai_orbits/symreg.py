@@ -56,6 +56,8 @@ class Protocol:
 PROTOCOLS: dict[str, Protocol] = {
     "weighted": Protocol("weighted", weighted=True, niterations=400, seeds=(0, 1, 2)),
     "as_written": Protocol("as_written", weighted=False, niterations=100, seeds=(0,)),
+    # Two-iteration protocol used only to smoke-test the pipeline; never reported.
+    "smoke": Protocol("smoke", weighted=True, niterations=2, seeds=(0, 1)),
 }
 
 

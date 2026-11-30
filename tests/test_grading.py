@@ -124,3 +124,21 @@ def test_quick_checks_on_exact_laws():
     assert hooke["loglog_slope"] == pytest.approx(1.0)
     assert hooke["mean_cosine"] == pytest.approx(1.0)
     assert not hooke["slope_is_inverse_square"]
+
+
+def test_outcome_mapping_covers_all_eight_cases():
+    o = grading.outcome
+    assert o(True, True, True) == "Discovery works"
+    assert o(True, True, False) == o(True, False, False) == "Learned but hidden"
+    assert o(True, False, True).startswith("Explanation unfaithful (right law")
+    assert o(False, False, True).startswith("Explanation unfaithful (describes the world")
+    assert o(False, True, False).startswith("Never learned (and")
+    assert o(False, False, False).startswith("Never learned (nothing")
+    assert o(False, True, True).startswith("Inconsistent")
+
+
+def test_correctness_on_explicit_radii():
+    radii = grading.grid_radii()[10:20]
+    res = grading.correctness(grading.NEWTON_FORMULA, p_ref=2.0, k_ref=1.0, radii=radii)
+    assert res["correct"]
+    assert res["grid_r_lo"] == pytest.approx(radii.min()) and res["grid_r_hi"] == pytest.approx(radii.max())
