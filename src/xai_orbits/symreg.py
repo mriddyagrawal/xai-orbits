@@ -49,6 +49,10 @@ class Protocol:
     niterations: int
     seeds: tuple[int, ...]
     resolved_only: bool = False  # fit only on rows whose radius bin is resolved
+    # How rows are weighted when ``weighted`` is True:
+    #   "relative"                1 / (mean squared target magnitude in the row's radius bin)
+    #   "inverse_error_variance"  1 / (variance of the model's implied-acceleration error in the bin)
+    weighting: str = "relative"
 
 
 # "weighted" carries the verdicts. "as_written" is the search exactly as first
@@ -61,6 +65,12 @@ PROTOCOLS: dict[str, Protocol] = {
     # fitted only on fit-sample rows inside resolved radius bins.
     "weighted_resolved": Protocol("weighted_resolved", weighted=True, niterations=400, seeds=(0, 1, 2),
                                   resolved_only=True),
+    # Exploratory [X2] (PREREGISTRATION.md, section 14): resolved-radii fit with weights from the
+    # model's own prediction error, and the matching truth control with uniform weights.
+    "ivw_resolved": Protocol("ivw_resolved", weighted=True, niterations=400, seeds=(0, 1, 2),
+                             resolved_only=True, weighting="inverse_error_variance"),
+    "uniform_resolved": Protocol("uniform_resolved", weighted=False, niterations=400, seeds=(0, 1, 2),
+                                 resolved_only=True),
     # Two-iteration protocol used only to smoke-test the pipeline; never reported.
     "smoke": Protocol("smoke", weighted=True, niterations=2, seeds=(0, 1)),
 }
@@ -239,6 +249,51 @@ def in_resolved_range(r: np.ndarray, samples: Samples) -> np.ndarray:
     return samples.resolved[radius_bin(r, samples.edges)]
 
 
+def error_variance_by_bin(table: pd.DataFrame, samples: Samples) -> pd.DataFrame:
+    """Variance of a model's implied-acceleration error in each radius bin.
+
+    The implied-acceleration error of a row is the model's position prediction
+    error against the observed next position, divided by dt^2:
+    (p_hat_{t+1} - p_{t+1}) / dt^2. Only the predicted and observed next
+    positions are read; the a_FD and analytic columns are not touched. (The
+    quantity is algebraically a_hat - a_FD, because a_FD is the finite
+    difference through the observed next position. Newton's law is not used.)
+
+    The variance is taken per coordinate about the bin mean and averaged over
+    the two coordinates, over the t >= 20 rows of the fit orbits only.
+    """
+    from xai_orbits import sampling
+    from xai_orbits.constants import DT
+
+    err = (table[["x_pred", "y_pred"]].to_numpy(dtype=np.float64)
+           - table[["x_next", "y_next"]].to_numpy(dtype=np.float64)) / DT**2
+    use = (np.isin(table["orbit"].to_numpy(), samples.fit_orbits)
+           & (table["t"].to_numpy() >= sampling.T_MIN_PRIMARY))
+    bins = sampling.radius_bin(table["r"].to_numpy(), samples.edges)
+    rows = []
+    for b in range(len(samples.edges) - 1):
+        m = use & (bins == b)
+        var = float(np.mean(np.var(err[m], axis=0))) if m.sum() > 1 else float("nan")
+        rows.append({"bin": b, "r_lo": samples.edges[b], "r_hi": samples.edges[b + 1], "n_rows": int(m.sum()),
+                     "resolved": bool(samples.resolved[b]), "error_variance": var,
+                     "error_std": float(np.sqrt(var)) if np.isfinite(var) else float("nan")})
+    return pd.DataFrame(rows)
+
+
+def inverse_error_variance_weights(table: pd.DataFrame, samples: Samples, rows: np.ndarray) -> np.ndarray:
+    """Row weights 1 / (error variance of the row's radius bin), normalised to mean 1."""
+    from xai_orbits import sampling
+
+    var = error_variance_by_bin(table, samples)["error_variance"].to_numpy()
+    bins = sampling.radius_bin(table["r"].to_numpy()[rows], samples.edges)
+    v = var[bins]
+    if not np.all(np.isfinite(v)) or np.any(v <= 0):
+        raise ValueError("error variance is zero or undefined in a bin being fitted; "
+                         "inverse-variance weights need a model with prediction error")
+    w = 1.0 / v
+    return w / w.mean()
+
+
 # ---------------------------------------------------------------------------
 # Tasks: one search = one subject, data set, library, protocol, component, seed
 # ---------------------------------------------------------------------------
@@ -284,7 +339,12 @@ def run_task(task: dict, data_dir: str, task_dir: str, scratch_dir: str) -> dict
     X = rows[["x", "y"]].to_numpy(dtype=np.float64)
     target = vec(rows, "hat")
     y = target[:, COMPONENTS.index(task["component"])]
-    weights = bin_weights(rows["r"].to_numpy(), target, samples.edges) if protocol.weighted else None
+    if not protocol.weighted:
+        weights = None
+    elif protocol.weighting == "inverse_error_variance":
+        weights = inverse_error_variance_weights(table, samples, fit_rows)
+    else:
+        weights = bin_weights(rows["r"].to_numpy(), target, samples.edges)
 
     run_id = "{dataset}__{subject}__{library}_{protocol}_{component}_seed{seed}".format(**task)
     res = fit_pysr(X, y, task["library"], task["seed"],
@@ -355,6 +415,7 @@ def collect_run(subject: str, dataset: str, library: str, protocol: str, task_di
         "weighted": proto.weighted, "niterations": proto.niterations, "search_seeds": list(proto.seeds),
         "missing_searches": missing,
         "resolved_only": proto.resolved_only,
+        "weighting": proto.weighting if proto.weighted else "uniform",
         "n_fit_rows": per_seed["ax"][0]["n_fit_rows"],
         "settings": per_seed["ax"][0]["settings"],
         "pysr_version": per_seed["ax"][0]["pysr_version"],
