@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xai-orbits"
+version = "0.1.0"
+description = "Grading explanation methods on orbit transformers (CSC 475 capstone, Section 5)"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "needs_data: test reads the generated datasets in data/ and is skipped if they are absent",
+]
