@@ -1,0 +1,449 @@
+# Pre-registration
+
+This file fixes the hypotheses, the measurements and the pass/fail thresholds
+for the orbit XAI experiment. It is committed before any model is trained and
+before any explanation result exists. If a threshold or definition is changed
+later, the change gets its own commit that says why, and results are reported
+under both versions (see "Deviations" at the end).
+
+What existed when this was written: the repository scaffold, the upstream code
+(read, not run for results), the PySR smoke test on y = x², and a PySR
+benchmark on synthetic points with an analytic −x/r³ target
+(`results/pysr_synthetic/`). No orbits had been generated for the experiment,
+no model had been trained, and no probe or symbolic regression had been run on
+any orbit or model.
+
+## 1. The question
+
+Liu, Sanborn, Ganguli & Tolias (2026) train small transformers to predict the
+next point of a Kepler orbit. With a context of 2 points, linear probes find
+gravitational force inside the model; with a context of 100, they find ellipse
+parameters. Their probes worked because the authors knew what to look for.
+
+This experiment holds each trained model fixed and changes only the
+explanation method. Because the true law is known, every explanation is graded
+twice:
+
+- **Faithful:** does the explanation match what the model does?
+- **Correct:** does the explanation match the real law?
+
+## 2. Corrections to the experiment description
+
+Reading the upstream code and testing the symbolic-regression tool on
+synthetic data turned up three facts that change how things are measured. All
+three were settled with Mridul before this file was written.
+
+1. **The time step is 20/99, not 0.2.** The generator samples with
+   `np.linspace(0, 100·0.2, 100)`, which includes both end points, so saved
+   points are 20/99 ≈ 0.20202 apart. All finite differences use
+   **Δt = 20/99**. Using 0.2 would inflate every acceleration by 2%.
+2. **The paper's probe scores are for the last token only.** The headline R²
+   values in the paper's figures are `r2_last`: the probe reads the activation
+   at the last input position, is fitted by ordinary least squares on 1,000
+   sampled training windows, is scored on those same windows, and the best of
+   13 hook sites is reported. The reproduction threshold below therefore
+   applies to **last-token** probes. All-position probes are reported as a
+   secondary number without a threshold.
+
+3. **A single PySR search as first planned usually fails on perfect data.**
+   Before any orbit existed, the tool was tested on 5,000 synthetic points
+   with r from 0.1 to 3.6 (the training range) and target exactly −x/r³ with
+   1% noise (`results/pysr_synthetic/`, library A, five search seeds):
+
+   | Loss | 100 iterations | 400 iterations |
+   |------|---------------|----------------|
+   | PySR default (unweighted squared error) | 1 of 3 seeds recover the law (0 of 1 with zero noise) | 1 of 5 |
+   | Weighted (relative error, defined in 5.3) | 1 of 5 | 4 of 5 |
+
+   "Recover" means within 2% of |a| everywhere on the correctness grid. With
+   the default loss more iterations did not help: the one seed that succeeded
+   at 100 iterations is the one that succeeded at 400. With the weighted loss
+   they did. A likely reason is that |a| spans a factor of about 1,300 over
+   this radius range, so unweighted squared error is decided by the few
+   small-radius rows; the benchmark does not prove that reason. Five seeds is
+   a small sample. What it does show is that one 100-iteration search, with
+   either loss, usually fails to find an inverse-square law that is exactly
+   there, so a failure of that search on a model would say little.
+   The symbolic regression is therefore run two ways (section 5.3): a
+   **weighted** protocol (weighted loss, 400 iterations, best of three seeds)
+   that carries the verdicts, and the **as-written** protocol, reported beside
+   it. Mridul chose this before the benchmark grid above was complete, on the
+   strength of earlier exploratory runs of the same kind in which the default
+   loss recovered the law in 0 of 4 searches; the committed grid is the
+   record, and it is less one-sided than those first runs.
+
+Smaller facts, recorded so the write-up can state them:
+
+- The paper's Keplerian bar chart uses a, b, A_x, A_y (A is the
+  Laplace–Runge–Lenz vector). This experiment's Kepler targets are a, e,
+  LRL_x, LRL_y as planned; b is added as an extra, without a threshold.
+- Upstream builds each model before it sets the seed, so its initial weights do
+  not depend on the seed argument. Here the seed is set before the model is
+  built.
+- Upstream trains with Gaussian noise of scale 0.1 added to the inputs while the
+  target is the clean next point (see the risk noted in section 9).
+- Every upstream orbit starts at perihelion and runs counter-clockwise.
+
+## 3. Models and data
+
+**Models.** Upstream architecture and hyperparameters: 2 layers, 1 head,
+embedding size 32, 20,001 steps, AdamW with learning rate 1e-3 dropped 10× at
+the halfway step, input noise 0.1, 10,000 training orbits, batch size
+128·100/context. Contexts 2 and 100, seeds 1, 2, 3: six trained models.
+A context-10 model is optional and outside every threshold.
+
+**Randomized-weights controls.** The same architecture, freshly initialized
+and not trained, for contexts 2 and 100, seeds 1, 2, 3. Probes, the readout
+and the quick checks use all three seeds. Symbolic regression uses seed 1.
+
+**Data.**
+
+| Set | Orbits | Seed(s) | a | e | Use |
+|-----|-------:|--------:|---|---|-----|
+| train | 20,000 | 1, 2 (upstream) | U(0.5, 2.0) | U(0, 0.8) | training (first half) and upstream's test split (second half) |
+| in_range_test | 1,000 | 101 | U(0.5, 2.0) | U(0, 0.8) | every in-range explanation test |
+| ood_wide | 1,000 | 102 | U(2.0, 3.5) | U(0, 0.8) | out of range: positions beyond the training box |
+| ood_tight | 1,000 | 103 | U(0.3, 0.5) | U(0, 0.8) | out of range: closer to the sun |
+| ood_ecc | 1,000 | 104 | U(0.5, 2.0) | U(0.8, 0.95) | out of range: more stretched orbits |
+
+All sets have 100 points per orbit, Δt = 20/99, GM = 1, and come from the
+upstream integrator.
+
+**Orbit split.** Each 1,000-orbit test set is split once, by orbit, with seed
+0: 700 **fit orbits** and 300 **held-out orbits**. Probes and symbolic
+regression are fitted on fit orbits only. Every score that carries a threshold
+is computed on held-out orbits only.
+
+**Rows.** A row is one (orbit, t) pair with 1 ≤ t ≤ 98. The **primary rows**
+are those with **t ≥ 20**, for both contexts, so that every model and every
+control is explained and graded on exactly the same rows. Results for all t
+are reported next to them for readout accuracy, signal-to-noise and the quick
+checks.
+
+**Radius-stratified samples.** Rows are grouped into 10 log-spaced radius bins
+running from the smallest to the largest r among the primary rows of that data
+set. Up to 500 rows per bin are drawn without replacement (seed 0); a bin with
+fewer rows contributes all of them. Drawn from the fit orbits this is the
+**fit sample** (about 5,000 rows) used by symbolic regression. Drawn from the
+held-out orbits it is the **grading sample** on which thresholds are checked.
+
+## 4. Hypotheses
+
+- **H1 (reproduction).** Probes find force in the 2-step model and orbit
+  geometry in the 100-step model, as in Liu et al.
+- **H2 (the main question).** The outside view (symbolic regression on the
+  acceleration each model's predictions imply, with no target named) returns
+  an inverse-square central force for the 2-step model. For the 100-step model
+  it may also return one inside the training range, because accurate
+  predictions of real orbits imply Newtonian accelerations, even though its
+  insides are Keplerian. If so, the inside and outside views disagree about
+  the same model.
+- **H3.** Out of the training range, the outside-view formula stops being
+  faithful to at least one model: "faithful in range, unfaithful out of
+  range", a law read from a model's behavior that describes the world but not
+  the model.
+- **H4 (sanity checks).** On a model with randomized weights the outside view
+  finds no law. Probes may still score well above zero, which is a known way
+  probes mislead.
+
+## 5. Measurements
+
+### 5.1 Implied acceleration (the readout)
+
+For true positions p and a model prediction p̂ of the next point:
+
+- implied acceleration: â_t = (p̂_{t+1} − 2p_t + p_{t−1}) / Δt²
+- finite-difference acceleration of the true orbit:
+  a_FD,t = (p_{t+1} − 2p_t + p_{t−1}) / Δt²
+- analytic Newtonian acceleration: a_N = −p_t / r_t³
+
+The 2-step model is fed [p_{t−1}, p_t] and its last-position prediction is
+used. The 100-step model is fed points 0..98 once and its prediction at each
+position t is used. Inputs are always clean.
+
+Δt is coarse, so a_FD differs from a_N, most of all near perihelion. A perfect
+next-step predictor would produce a_FD, not a_N. **The "real world" that
+explanations are graded against is therefore a_FD.**
+
+Dividing by Δt² = 0.0408 multiplies position error by 24.5. The
+signal-to-noise ratio |a_FD| / |â − a_FD| is reported per radius bin (median
+of the per-row ratio, and the ratio of root-mean-squares).
+
+**Model accuracy** on a data set = pooled R² of â against a_FD on the grading
+sample, plus the median relative error and the position error.
+
+"Pooled R²" everywhere means one number for the 2D vector:
+1 − Σ‖prediction − target‖² / Σ‖target − mean(target)‖². "Median relative
+error" means the median over rows of ‖prediction − target‖ / ‖target‖.
+
+### 5.2 Inside view: linear probes
+
+- Activations are collected with upstream's `setup_activation_hooks` (13 sites)
+  on the in_range_test orbits, with clean inputs.
+- **Primary probes read the last token.** For the 2-step model that is the
+  second position of every window [p_{t−1}, p_t], t = 1..98 (98 samples per
+  orbit). For the 100-step model it is position 98 of the full 99-point input
+  (one sample per orbit), as in the paper.
+- Probe: ridge regression (`RidgeCV`, alphas 10⁻⁶ … 10³, one per decade) on
+  standardized activations.
+- **Split by orbit.** The probe site is chosen using only the fit orbits (fit
+  on 560 of them, pick the site with the best R² on the other 140), then the
+  probe is refitted on all 700 fit orbits at that site and scored once on the
+  300 held-out orbits. That score is the **best-layer held-out R²**.
+- Targets, computed at the last input position:
+  - Newton: F_x = −x/r³, F_y = −y/r³, |F| = 1/r²
+  - Kepler: a, e, LRL_x, LRL_y (and b as an extra)
+- Controls:
+  - (a) a random smooth function of position,
+    sin(w₁x + φ₁)·cos(w₂y + φ₂) + c·x·y with w ~ U(1.5, 3.5), φ ~ U(0, 2π),
+    c ~ U(0.3, 0.7), drawn once with seed 0
+  - (b) force from a wrong law: −r̂/r (components −x/r², −y/r²) and −r̂/r³
+    (components −x/r⁴, −y/r⁴)
+  - (c) shuffled labels: each real target with its values permuted (across
+    orbits for per-orbit targets, across samples for per-token targets), seed 0
+- **Selectivity** = R²(target) − R²(control), both at the site chosen for the
+  target (Hewitt & Liang 2019). Reported against each control. For F_x and F_y
+  the matched controls are the same component of the two wrong-law forces.
+- Also reported, without thresholds:
+  - the in-sample R² that upstream's method gives (ordinary least squares
+    fitted and scored on the same samples, best site), and the numbers
+    upstream's own code printed on the final training step
+  - all-position probes (all t, and t ≥ 20)
+  - for the 100-step model, the same last-token probes on the 10,000 orbits of
+    upstream's test split (7,000 / 3,000 by orbit), as a check on whether 700
+    fit samples are enough
+  - the same probes on the randomized-weights models
+
+### 5.3 Outside view: symbolic regression
+
+"Form-free, label-free, but Newton-framed": no target formula is named, but
+choosing to compute an acceleration from positions is itself a choice that
+leans toward Newton.
+
+- Data: the fit sample of the in_range_test readout for that model.
+- Inputs x, y. Outputs â_x and â_y, fitted as two separate searches.
+- **Library A (basic):** +, −, ×, ÷, sqrt, square, cube.
+- **Library B (rich):** A plus exp, log, sin, cos, abs.
+- PySR 2.7.3, common settings: `maxsize=30`, `model_selection="best"`,
+  `deterministic=True`, `parallelism="serial"`, `batching=False` (every
+  candidate is scored on all rows). Everything else is the PySR default,
+  including 32-bit precision. The full hall of fame is saved for every search.
+- **Weighted protocol (carries the verdicts).** Squared error with row weights
+  w = 1 / (mean of ‖â‖² over the fit-sample rows in that row's radius bin),
+  the same weights for both components. The weights are computed from the
+  numbers being fitted and never from the true law. `niterations=400`, three
+  searches with `random_state` 0, 1, 2; for each component the search whose
+  chosen formula has the lowest loss on the fit sample is kept.
+- **As-written protocol (reported beside it).** PySR's default unweighted
+  squared error, `niterations=100`, `random_state=0`, as first planned.
+- The **chosen formula** of a run is the pair (f_x, f_y) that
+  `model_selection="best"` picks, after the seed selection above. All verdicts
+  use the weighted protocol's chosen formula. Every other hall-of-fame entry
+  is graded too, for the record only.
+- Runs:
+  - the six trained models
+  - **Truth control:** a_FD of the true orbits (the best case for the method)
+  - **Noisy-truth control,** one per trained model: a_FD computed from true
+    next positions plus independent Gaussian noise whose standard deviation,
+    in each radius bin, equals the root-mean-square of that model's
+    per-coordinate position error in that bin (seed 0)
+  - **Randomized-weights control:** contexts 2 and 100, seed 1
+
+  Library A is run on all of these. Library B is several times slower per
+  search (transcendental operators), so it is run on the trained models, the
+  truth control and the randomized-weights control. Library B on the
+  noisy-truth controls is lowest priority and is run only if compute allows;
+  the write-up will say whether it was.
+- **Search-seed spread:** the result of each of the three weighted searches is
+  reported, not only the one kept, to show how much the search itself varies.
+- **Reference formula:** Newton's law itself (−x/r³, −y/r³) is graded in every
+  table next to the discovered formulas. It needs no search, so it separates
+  "the search failed" from "no formula of position could pass".
+
+**Quick checks that need no symbolic regression,** on the grading sample:
+the least-squares slope of log‖â‖ against log r (−2 for an inverse-square
+law), and the mean cosine between â and −r̂.
+
+### 5.4 Grading a formula
+
+**Faithfulness** (formula against the model). Pooled R² of the formula's
+output against the model's â on the grading sample. Reported with it: the
+median relative error, the relative-error R² (the same bin weights as the
+weighted loss, computed from the target on the grading sample), and all three
+again on all held-out primary rows without stratification.
+
+**Correctness** (formula against the real law). Three parts:
+
+1. *Direction.* On a polar grid of test positions (30 radii log-spaced from 0.2
+   to 3.0, 72 angles), the mean cosine between the formula's output and −r̂.
+   A grid point where the formula is not finite counts as cosine −1.
+2. *Power law.* A least-squares fit of log‖f‖ = log k − p·log r to the
+   formula's outputs on the same grid gives p and k.
+3. *Reference k.* The same fit applied to ‖a_FD‖ of the true in_range_test
+   orbits, on grading-sample rows with 0.2 ≤ r ≤ 3.0, gives k_ref (and p_ref).
+
+The simplified sympy form of every chosen formula is recorded.
+
+**Agreement with the world's data** (reported next to correctness): pooled R²
+of the formula against a_FD on the grading sample.
+
+### 5.5 Out of range
+
+For each trained model and each of ood_wide, ood_tight, ood_ecc, on that set's
+grading sample (held-out orbits, t ≥ 20, radius-stratified with that set's own
+bins):
+
+- model accuracy there (position error, â against a_FD)
+- **OOD faithfulness:** the in-range chosen formula against the model's â
+- **OOD correctness:** the in-range chosen formula against a_FD of the true
+  OOD orbits
+- a PySR refit on that set's fit sample (library A, both protocols), to see
+  whether the formula changes
+- the direction and power-law test repeated on a grid spanning that set's
+  radius range, as a secondary description
+
+## 6. Thresholds and decision rules
+
+**Reproduction passes** if, averaged over the three seeds, the best-layer
+held-out R² (last token) is ≥ 0.99 for both F_x and F_y in the 2-step model,
+and ≥ 0.99 for at least one of a, e, LRL_x, LRL_y in the 100-step model.
+If it fails, work stops there and the numbers are reported before anything
+else is run.
+
+**Faithful** if pooled R² ≥ 0.99 against the model's â on the grading sample.
+
+**Correct (in range)** if all of:
+- mean cosine with −r̂ ≥ 0.999 on the grid
+- p in [1.95, 2.05]
+- k within 10% of k_ref
+
+k is compared with k_ref rather than with exactly 1 because the pipeline
+itself, applied to perfect data at this Δt, does not return exactly 1.
+The exponent window is absolute, as planned. Because the same pipeline effect
+could move the exponent as well, a second version of the exponent test,
+|p − p_ref| ≤ 0.05, is reported beside it. Verdicts use the absolute window.
+
+**Correct (out of range)** if pooled R² ≥ 0.99 of the in-range formula against
+a_FD on that OOD set's grading sample. This is the "compared with a_FD of the
+true OOD orbits" test. The three-part form test on the OOD grid is reported
+beside it.
+
+**Model learned the law (behaviorally)** on a data set if pooled R² of â
+against a_FD ≥ 0.99 on that set's grading sample.
+
+**Ceiling rule.** A test is *uninformative* on a data set if the best case
+fails it there: for faithfulness, if neither the truth-control formula nor the
+Newton reference reaches R² ≥ 0.99 against a_FD of the true orbits; for
+correctness, if the truth-control formula or the Newton reference is not
+Correct. No honest position-only explanation could pass such a test. Verdicts
+in that cell are still reported, marked uninformative.
+
+**Resolved range.** Because a coarse Δt can make the ceiling rule bite, a
+second version of every row-based score is fixed now. A radius bin of a data
+set is *resolved* if the median of ‖a_FD − a_N‖ / ‖a_N‖ over that set's
+primary rows in the bin is at most 5%. This depends only on the time step and
+the orbits, not on any model. Every faithfulness, accuracy and
+agreement score is also computed on the grading-sample rows inside resolved
+bins, and the correctness grid is also restricted to radii inside resolved
+bins. Both versions are always reported. **Where the ceiling rule marks a
+full-range verdict uninformative, the resolved-range verdict is the one
+interpreted.** If the best case fails in the resolved range too, or a set has
+no resolved bin, that cell has no verdict.
+
+**Inside view reports force** if best-layer held-out R² ≥ 0.99 for both F_x and
+F_y (mean over seeds). **Inside view reports geometry** if it is ≥ 0.99 for at
+least one of a, e, LRL_x, LRL_y.
+
+Decision rules:
+
+- **H1** is supported if reproduction passes.
+- **H2.** "The outside view returns an inverse-square central force" for a
+  model if its library-A chosen formula is both Faithful and Correct in range.
+  H2 holds for a context if that is true for at least 2 of its 3 seeds. The
+  inside and outside views **disagree** about the 100-step model if the inside
+  view does not report force while the outside view returns the
+  inverse-square force.
+- **H3** is supported for a context if, for at least 2 of 3 seeds, the
+  library-A chosen formula is Faithful in range and not Faithful on at least
+  one OOD set. The cell of interest is Correct but not Faithful out of range.
+  If the formula is not Faithful in range, H3 cannot be tested for that model
+  and that is what gets reported.
+- **H4.** "No law" means the randomized-weights formula is not Correct.
+  Supported if that holds for both contexts (seed 1). The quick checks are
+  reported for seeds 1, 2, 3.
+  For the probes, "well above zero" means held-out R² ≥ 0.5 on any Newton or
+  Kepler target.
+
+Library B, the as-written protocol, the individual search seeds and the
+Newton reference never change a verdict. They are reported beside it.
+
+## 7. Mapping to the four outcomes
+
+For the outside view, per model, in range and for each OOD set:
+
+| Model learned? | Formula faithful? | Formula correct? | Outcome |
+|---|---|---|---|
+| yes | yes | yes | Discovery works |
+| yes | yes or no | no | Learned but hidden |
+| yes | no | yes | Explanation unfaithful (right law, not shown to be the model's) |
+| no | no | yes | Explanation unfaithful (describes the world, not the model) |
+| no | yes | no | Never learned (and the explanation says so) |
+| no | no | no | Never learned (nothing found) |
+| no | yes | yes | Should not happen; reported as an inconsistency |
+
+For the inside view, per model: the behavioral "learned" test is the same; the
+explanation is "force is linearly readable". It counts as shown only if the
+inside view reports force **and** the matched wrong-law controls and the
+randomized-weights model do not also reach 0.99. A probe that passes together
+with its controls is reported as not selective.
+
+This mapping is my operationalization of the paper's four outcomes. Every
+underlying number is reported, so the mapping can be redrawn.
+
+## 8. What will be reported regardless of outcome
+
+- Every threshold result above, per model and per seed, including failures.
+- Readout signal-to-noise by radius bin, for all t and for t ≥ 20.
+- The chosen formula of every run, in simplified form.
+- Truth and noisy-truth control results beside the model results.
+
+## 9. Known limits, stated in advance
+
+- **One system, one known law, three seeds per context.**
+- **a_FD is not a function of position alone.** At this Δt it also depends on
+  the orbit's velocity. Symbolic regression sees only (x, y), so even the truth
+  control has a ceiling below R² = 1. The truth control and the Newton
+  reference measure that ceiling.
+- **ood_tight is extreme for this Δt.** Its orbits have periods of about 1.0 to
+  2.2 time units, so 5 to 11 samples per orbit. a_FD there may be far from
+  inverse-square. The ceiling rule covers this.
+- **The models are trained as denoisers.** Inputs carry noise of scale 0.1,
+  which is comparable to the distance moved in one step, and the target is the
+  clean next point. The best predictor under that noise is not the exact
+  physical map, so on clean inputs the 2-step model's prediction may be off in
+  a systematic, velocity-dependent way. If so the readout can fail in range for
+  a reason the Gaussian noisy-truth control does not capture. To make this
+  visible, the readout error â − a_FD will be regressed on position and on the
+  last step p_t − p_{t−1}, as an exploratory diagnostic with no threshold.
+- **The readout has a prior of its own.** A model that outputs roughly zero
+  gives â ≈ (p_{t−1} − 2p_t)/Δt² ≈ −p_t/Δt², a strong *linear* force toward
+  the origin. So for the randomized-weights control I expect a central
+  direction with the wrong exponent (about −1 instead of 2), not the absence
+  of any formula. H4 is graded as written (not Correct); this note records the
+  expectation before the run.
+- **Raw R² is dominated by small radii,** where accelerations are largest.
+  Median relative error and per-bin tables are reported for that reason.
+- **Symbolic regression is stochastic.** On the synthetic benchmark a single
+  400-iteration weighted search does not always find the law, which is why the
+  best of three is kept. Three is still a small number.
+- **The weighted loss is a choice made after seeing the tool fail on synthetic
+  data,** before any orbit data existed. It is a property of the explanation
+  method, and the as-written protocol is reported so both can be compared.
+- **The Newton framing.** Regressing an acceleration on position presupposes
+  the kind of law being looked for.
+
+## 10. Deviations
+
+None at the time of writing. Any later change is listed here with its date,
+its reason, and the commit that made it, and results are given under both the
+original and the changed definition.
