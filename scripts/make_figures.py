@@ -264,7 +264,78 @@ def fig5_snr() -> None:
     save(fig, "fig5_snr_by_radius.png")
 
 
-FIGURES = {1: fig1_probes, 2: fig2_scatter, 3: fig3_loglog, 4: fig4_grid, 5: fig5_snr}
+# ---------------------------------------------------------------------------
+def fig6_round3() -> None:
+    """Round three: larger orbits move the rows away from the finite-difference error and into the readout noise."""
+    from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
+
+    designs = (("in_range_test", "0.55", "s", "upstream orbits ($a$ = 0.5 to 2)"),
+               ("big_in_range", "black", "o", "round three ($a$ = 1 to 4)"))
+    # where the rows are: central 90% of the radii of the t >= 20 rows of each in-range set
+    spans = {}
+    for dataset, *_ in designs:
+        t = table("truth", dataset)
+        spans[dataset] = np.percentile(t.loc[t.t >= 20, "r"], [5, 95])
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 4.4))
+
+    def finish(ax, ylabel, title):
+        ax.set_xscale("log"), ax.set_yscale("log")
+        ax.xaxis.set_major_locator(FixedLocator([0.2, 0.5, 1, 2, 5]))
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.xaxis.set_minor_formatter(NullFormatter())
+        ax.set_xlim(0.1, 8)
+        ax.set_xlabel("radius bin $r$ (length units)")
+        ax.set_ylabel(ylabel)
+        ax.set_title(title, loc="left")
+        # bars under the title: where 90% of each design's rows lie
+        for i, (dataset, color, _, _) in enumerate(designs):
+            lo, hi = spans[dataset]
+            y = 0.965 - 0.035 * i
+            ax.plot([lo, hi], [y, y], color=color, linewidth=4, solid_capstyle="butt",
+                    transform=ax.get_xaxis_transform(), zorder=3)
+        ax.text(spans["big_in_range"][1] * 1.06, 0.948, "90% of rows", transform=ax.get_xaxis_transform(),
+                fontsize=7, va="center", ha="left")
+
+    # (a) true orbits: how far a_FD is from Newton's law, by radius bin
+    gaps = {"in_range_test": RESULTS_DIR / "readout" / "resolved_bins.csv",
+            "big_in_range": RESULTS_DIR / "round3" / "readout" / "resolved_bins.csv"}
+    for dataset, color, marker, label in designs:
+        res = pd.read_csv(gaps[dataset])
+        res = res[res.dataset == dataset]
+        ax1.plot(np.sqrt(res.r_lo * res.r_hi), res.median_rel_gap_fd_vs_analytic, color=color, marker=marker,
+                 markersize=5, linewidth=1.6, label=label)
+    ax1.axhline(0.05, color="black", linestyle="--", linewidth=0.8)
+    ax1.text(0.99, 0.05, "5% rule: resolved below this line", transform=ax1.get_yaxis_transform(),
+             ha="right", va="bottom", fontsize=8)
+    finish(ax1, "median of $|a_{FD} - a_N|$ / $|a_N|$ (unitless)", "(a) Finite-difference gap on the true orbits")
+    ax1.legend(loc="lower left")
+
+    # (b) models trained without input noise: signal-to-noise of the readout, by radius bin
+    snrs = {"in_range_test": (RESULTS_DIR / "noise_free" / "readout" / "snr_by_radius.csv", "noise_free",
+                              "upstream orbits, seeds 1 to 3 (exploratory)"),
+            "big_in_range": (RESULTS_DIR / "round3" / "readout" / "snr_by_radius.csv", "round3",
+                             "round three, seeds 7 to 9")}
+    for dataset, color, marker, _ in designs:
+        path, kind, label = snrs[dataset]
+        snr = pd.read_csv(path)
+        snr = snr[(snr.dataset == dataset) & (snr.kind == kind) & (snr.rows == "t>=20") & (snr.n > 0)].copy()
+        snr["r_mid"] = np.sqrt(snr["r_lo"] * snr["r_hi"])
+        stats = snr.groupby("bin").agg(r=("r_mid", "mean"), mean=("snr_median", "mean"),
+                                       lo=("snr_median", "min"), hi=("snr_median", "max"))
+        ax2.plot(stats.r, stats["mean"], color=color, marker=marker, markersize=5, linewidth=1.6, label=label)
+        ax2.vlines(stats.r, stats.lo, stats.hi, color=color, linewidth=1)
+    ax2.axhline(1.0, color="black", linestyle="--", linewidth=0.8)
+    ax2.text(0.01, 1.0, "signal = error", transform=ax2.get_yaxis_transform(), ha="left", va="bottom", fontsize=8)
+    finish(ax2, "median of $|a_{FD}|$ / $|\\hat a - a_{FD}|$ (unitless)",
+           "(b) Readout signal-to-noise, 2-step models without input noise\n"
+           "mean of 3 seeds, whiskers = min to max")
+    ax2.legend(loc="lower left")
+    fig.tight_layout()
+    save(fig, "fig6_round3_larger_orbits.png")
+
+
+FIGURES = {1: fig1_probes, 2: fig2_scatter, 3: fig3_loglog, 4: fig4_grid, 5: fig5_snr, 6: fig6_round3}
 
 
 def main() -> None:
