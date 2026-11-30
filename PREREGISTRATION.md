@@ -606,3 +606,53 @@ models fail too, that is reported the same way.
 again: only ood_wide, for the seed-1 model of each context. ood_wide is the
 one out-of-range set on which both tests are informative. The remaining
 noisy-truth controls (seeds 2 and 3) were not run.
+
+## 14. Second exploratory addition made AFTER results ([X2])
+
+### 2026-11-30: inverse-error-variance weights for the search
+
+Requested by Mridul. Exploratory, labelled as such, and it changes no
+registered verdict. Written down before the run.
+
+**What was known.** Everything in `RESULTS_2.0.md`, including the round-two
+pilot: on the three exploratory noise-free 2-step models the search, fitted on
+resolved radii with relative-error weights, returned formulas with exponents
+1.834, 1.846 and 2.086, while Newton's law itself scored R² 0.992, 0.991 and
+0.987 against those models. The pilot's reading was that the relative-error
+weights give the outer radius bins, where signal-to-noise is 1 to 5, the same
+say as the inner ones.
+
+**What is run.** The same three models (`ctx2_seed1_nf`, `ctx2_seed2_nf`,
+`ctx2_seed3_nf`). Library A, 400 iterations, three searches each (seeds 0, 1,
+2), best by lowest loss, fitted only on the fit-sample rows inside the
+round-two resolved radii (r ≥ 0.456215 in range). The only change from the
+pilot is the row weight:
+
+    weight of a row = 1 / (variance, in that row's radius bin, of the model's
+                           implied-acceleration error)
+
+where the implied-acceleration error of a row is the model's position
+prediction error against the observed next position, divided by Δt², and the
+variance is taken per coordinate about the bin mean and averaged over the two
+coordinates, using the t ≥ 20 rows of the **fit orbits only**. The weights are
+computed from predicted and observed next positions. Neither the a_FD column
+nor Newton's law is read to set them.
+
+One thing to be plain about: because a_FD is itself the finite difference
+through the observed next position, the position prediction error divided by
+Δt² is algebraically the same number as â − a_FD. The weights therefore use
+how far the model's predictions are from the observed orbit. They do not use
+the law (−r/r³) or any radius-dependence assumed from it.
+
+**Truth control.** A perfect predictor has no prediction error, so its
+variance is zero and these weights are undefined for it. It is run with
+uniform weights on the same resolved radii, 400 iterations, three searches.
+
+**Grading.** The round-two rules and thresholds, unchanged: "learned" on the
+full grading sample; faithfulness and correctness on the resolved rows.
+
+**Limit.** The run stops 45 minutes after it starts, and whatever has finished
+by then is what gets reported.
+
+**Reporting.** A short addition to `RESULTS_2.0.md` under the label [X2].
+Files in `results/exploratory2/`.
