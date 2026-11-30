@@ -347,4 +347,18 @@ and its own commit.
 
 ## 13. Outcome of the check and decision
 
-To be filled in when the check has run.
+### 2026-11-30, 08:35: the go rule is met; round three runs as written
+
+The check ran as described in section 9 (`results/round3/check/`), on the true
+orbits of big_in_range only.
+
+The search returned Newton's law with a small softening term,
+a = (−x / (r³ + 0.0022), −y / (r³ + 0.0014)). Under section 6 it is **Faithful**
+(R² 0.9991 against a_FD on the resolved rows) and **Correct** (cosine 1.0000,
+exponent 1.998, strength 0.998 against a reference of 0.999). All three search
+seeds are Correct. Newton's law itself scores 0.9991 on the same rows. Every
+ceiling is informative on all four data sets.
+
+**Decision: go.** Round three runs exactly as written above. When this was
+logged the three models were still training. No checkpoint, training loss or
+probe of a round-three model had been read.
