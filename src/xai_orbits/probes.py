@@ -297,11 +297,17 @@ def inside_view_verdict(best: pd.DataFrame, r2_threshold: float = R2_THRESHOLD,
         selectivity = {t: float(rows.loc[t, "selectivity"]) for t in NEWTON_TARGETS}
         high = all(v >= r2_threshold for v in force_r2.values())
         selective = all(v >= selectivity_threshold for v in selectivity.values())
+        # Round three's ceiling rule (PREREGISTRATION_ROUND3.md, section 6): if an untrained
+        # network already scores above 1 - threshold, the selectivity cannot be reached.
+        baseline = {t: float(rows.loc[t, "r2_random_weights"]) for t in NEWTON_TARGETS}
+        reachable = all(v <= 1.0 - selectivity_threshold for v in baseline.values())
         out["contexts"][str(int(context))] = {
             "force_r2_mean_over_seeds": force_r2,
             "force_r2_at_least_threshold": bool(high),
             "selectivity_vs_random_weights": selectivity,
             "selective": bool(selective),
             "inside_view_reports_force": bool(high and selective),
+            "random_weights_r2_mean_over_seeds": baseline,
+            "selectivity_test_informative": bool(reachable),
         }
     return out

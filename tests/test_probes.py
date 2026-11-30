@@ -171,3 +171,13 @@ def test_selectivity_against_random_weights_rule():
     # selective but below the 0.99 bar
     low = probes.inside_view_verdict(_selectivity_frame((0.97, 0.97, 0.99), (0.82, 0.80, 0.87)))
     assert low["contexts"]["2"]["selective"] and not low["contexts"]["2"]["inside_view_reports_force"]
+
+
+def test_selectivity_test_is_uninformative_when_the_untrained_baseline_is_too_high():
+    ok = probes.inside_view_verdict(_selectivity_frame((0.995, 0.993, 0.99), (0.82, 0.80, 0.87)))
+    assert ok["contexts"]["2"]["selectivity_test_informative"]
+    assert ok["contexts"]["2"]["random_weights_r2_mean_over_seeds"]["Fx"] == pytest.approx(0.82)
+    # an untrained network at 0.93 leaves less than 0.10 of R^2 for training to add
+    high = probes.inside_view_verdict(_selectivity_frame((0.999, 0.999, 0.999), (0.93, 0.80, 0.87)))
+    assert not high["contexts"]["2"]["selectivity_test_informative"]
+    assert not high["contexts"]["2"]["selective"]
