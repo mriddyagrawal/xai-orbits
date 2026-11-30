@@ -444,6 +444,47 @@ underlying number is reported, so the mapping can be redrawn.
 
 ## 10. Deviations
 
-None at the time of writing. Any later change is listed here with its date,
-its reason, and the commit that made it, and results are given under both the
-original and the changed definition.
+### 2026-11-30, 03:36: scope cut to fit a two-hour limit
+
+Made after the pre-registration commit and while the six models were still
+training. No trained model existed yet, and no probe or symbolic regression
+had been run on one.
+
+Mridul asked for the whole experiment to finish within two hours and for
+library B to be dropped. Symbolic regression is the bottleneck (each verdict
+search is about five core-minutes), so the following are cut. The thresholds,
+the weighted verdict protocol and every definition above are unchanged.
+
+1. **Library B is not run.** The question it was meant to answer (does a richer
+   operator set invent spurious structure?) is left open. The two library-B
+   searches that had finished on the synthetic benchmark stay in
+   `results/pysr_synthetic/`; the rest were cancelled.
+2. **Noisy-truth controls:** run for seed 1 of each context. Seeds 2 and 3 are
+   run only if time is left, and the write-up says which were run.
+3. **Out-of-range refits:** run for the seed-1 model of each context on each
+   OOD set (6 of the planned 18). The main out-of-range test, grading the
+   in-range formula on OOD data, needs no new search and is still done for
+   all six models.
+4. **The optional context-10 model is not trained.**
+5. **Conditional swap, fixed now.** The truth-control searches run first. If
+   the truth-control formula fails on the resolved range (not Correct there,
+   or R² < 0.99 against a_FD there), then the fit sample itself is the
+   problem: it includes radius bins where a_FD is far from any function of
+   position. In that case the out-of-range refits in item 3 are replaced by a
+   second weighted search for the truth control and the six trained models,
+   fitted only on fit-sample rows inside resolved bins. Both sets of formulas
+   would be reported, with the reason.
+
+What had been seen when this was written, from smoke-testing the pipeline on
+controls only:
+
+- On the true in_range_test orbits, radius bins below r ≈ 0.46 are not
+  resolved (the median gap between a_FD and −r/r³ is 16% to 72% there), and
+  Newton's law itself scores R² = 0.39 against a_FD on the full grading sample
+  and 0.995 on the resolved range. So the ceiling rule of section 6 already
+  applies in range: the full-range faithfulness test is uninformative and the
+  resolved-range verdict is the one interpreted. This is a property of the
+  time step, not of any model.
+- A randomized-weights 2-step model has R² far below zero against a_FD, and a
+  two-iteration test search on it returned a_x ≈ −26·x, the linear pull toward
+  the origin that section 9 predicted from the readout's algebra.
