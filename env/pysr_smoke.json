@@ -1,0 +1,12 @@
+{
+  "pysr_version": "2.7.3",
+  "niterations": 5,
+  "seed": 0,
+  "best_equation": "x0 * x0",
+  "best_sympy": "x0*x0",
+  "mse": 0.0,
+  "import_seconds": 128.3,
+  "fit_seconds": 4.0
+}
+PySR smoke test: PASS
+exit=0
