@@ -16,8 +16,8 @@ text relies on. Thresholds and definitions are in
    registered 0.99 bar. Geometry holds at 0.996. The reproduction check
    therefore failed for force; work continued on Mridul's decision.
 2. **The probes are not selective.** A wrong 1/r force is decoded better than
-   the true 1/r² force in every model and seed, and untrained networks score
-   0.82 for force and 0.99 for geometry.
+   the true 1/r² force in every model and seed. An untrained 2-step network
+   scores 0.82 for F_x and an untrained 100-step network 0.99 for a.
 3. **Behaviorally, no upstream-recipe model reaches the "learned" bar.** R²
    between implied and true accelerations is 0.97 for the 100-step models and
    0.45 for the 2-step models, the ones the probes call Newtonian.
@@ -564,7 +564,7 @@ of range):
 
 | Model | Learned (behavior) | Probe reports force (≥ 0.99)? | Selective? | Outcome |
 |---|---|---|---|---|
-| 2-step | no (0.45–0.47) | no: F_x 0.943, F_y 0.868 | no: the 1/r control scores 0.99–1.00 | Never learned, by the pre-registered test |
+| 2-step | no (0.45–0.47) | no: F_x 0.943, F_y 0.868 | no: the 1/r control scores 0.98–1.00 | Never learned, by the pre-registered test |
 | 2-step, under the paper's in-sample protocol | no | yes: 0.998–1.000 | no | Explanation unfaithful |
 | 100-step | no (0.965–0.968) | no: F_x 0.816 (geometry: a 0.996) | no: random weights give a 0.992 | Never learned for force; geometry readable but not selective |
 
