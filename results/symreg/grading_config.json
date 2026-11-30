@@ -1,0 +1,22 @@
+{
+  "r2_threshold": 0.99,
+  "cosine_threshold": 0.999,
+  "p_window": [
+    1.95,
+    2.05
+  ],
+  "p_ref_tolerance": 0.05,
+  "k_tolerance": 0.1,
+  "resolved_gap": 0.05,
+  "grid_in_range": {
+    "r_range": [
+      0.2,
+      3.0
+    ],
+    "n_r": 30,
+    "n_theta": 72
+  },
+  "grid_out_of_range": "30 log-spaced radii over that set's grading-sample radius range, 72 angles",
+  "correct_in_range": "direction, exponent window and strength on the grid",
+  "correct_out_of_range": "pooled R^2 >= 0.99 against a_FD on that set's grading sample"
+}

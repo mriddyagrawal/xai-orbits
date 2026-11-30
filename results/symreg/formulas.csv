@@ -1,0 +1,65 @@
+subject,kind,fit_dataset,library,protocol,component,selected_seed,loss,complexity,equation,per_seed_losses,simplified
+ctx100_rand1,random,in_range_test,A,as_written,ax,0,11.832987,13,(x * -25.92339) + ((y - x) / (square(x) + square(y))),"{""0"": 11.832987}",(-25.92*x*(x**2 + y**2) - x + y)/(x**2 + y**2)
+ctx100_rand1,random,in_range_test,A,as_written,ay,0,10.377759,15,(y * -24.189432) - (((x + y) + x) / (square(x) + square(y))),"{""0"": 10.377759}",(-2*x - 24.19*y*(x**2 + y**2) - y)/(x**2 + y**2)
+ctx100_rand1,random,in_range_test,A,weighted,ax,1,18.93405,13,(x * -26.706322) + ((y - x) / (square(x) + square(y))),"{""0"": 18.934052, ""1"": 18.93405, ""2"": 18.93405}",(-26.71*x*(x**2 + y**2) - x + y)/(x**2 + y**2)
+ctx100_rand1,random,in_range_test,A,weighted,ay,0,20.986658,11,(x / (-0.052617818 - square(square(x)))) - (y / 0.03972245),"{""0"": 20.986658, ""1"": 21.140728, ""2"": 21.140728}",(-x - 25.17*y*(x**4 + 0.05262))/(x**4 + 0.05262)
+ctx100_seed1,trained,in_range_test,A,as_written,ax,0,1.6080103,9,(x / -0.49062485) / (square(x) + square(y)),"{""0"": 1.6080103}",-2.038*x/(x**2 + y**2)
+ctx100_seed1,trained,in_range_test,A,as_written,ay,0,1.8940382,9,(y * -2.1096013) / (square(y) + square(x)),"{""0"": 1.8940382}",-2.11*y/(x**2 + y**2)
+ctx100_seed1,trained,in_range_test,A,weighted,ax,0,0.11370939,10,x / cube((-0.24279593 - square(x)) - square(y)),"{""0"": 0.11370939, ""1"": 0.11759047, ""2"": 0.11759047}",-x/(x**2 + y**2 + 0.2428)**3
+ctx100_seed1,trained,in_range_test,A,weighted,ay,2,0.090145454,16,(x + (y / (square((square(x) + square(y)) + 0.10529348) * 0.12738742))) * -0.1329777,"{""0"": 0.20566687, ""1"": 0.11339651, ""2"": 0.090145454}",-0.133*x - 1.044*y/(x**2 + y**2 + 0.1053)**2
+ctx100_seed2,trained,in_range_test,A,as_written,ax,0,1.6278824,9,(x / (square(y) + square(x))) / -0.4809878,"{""0"": 1.6278824}",-2.079*x/(x**2 + y**2)
+ctx100_seed2,trained,in_range_test,A,as_written,ay,0,1.8969877,8,-2.1249375 / (y + (square(x) / y)),"{""0"": 1.8969877}",-2.125*y/(x**2 + y**2)
+ctx100_seed2,trained,in_range_test,A,weighted,ax,2,0.15183964,14,(-0.1447045 - square(0.9073939 / ((-0.083782054 - square(y)) - square(x)))) * x,"{""0"": 0.15183988, ""1"": 0.18024231, ""2"": 0.15183964}",-0.1447*x - 0.8234*x/(x**2 + y**2 + 0.08378)**2
+ctx100_seed2,trained,in_range_test,A,weighted,ay,0,0.12143909,14,y * ((-0.80810624 / square(square(x) + (square(y) + 0.07965532))) + -0.17935283),"{""0"": 0.12143909, ""1"": 0.12429196, ""2"": 0.1389861}",-0.1794*y - 0.8081*y/(x**2 + y**2 + 0.07966)**2
+ctx100_seed3,trained,in_range_test,A,as_written,ax,0,1.6361556,9,(x / (square(x) + square(y))) * -2.0742571,"{""0"": 1.6361556}",-2.074*x/(x**2 + y**2)
+ctx100_seed3,trained,in_range_test,A,as_written,ay,0,1.8534025,10,(-2.1371057 / y) / (square(x / y) + 1.0009322),"{""0"": 1.8534025}",-2.137*y/(x**2 + 1.001*y**2)
+ctx100_seed3,trained,in_range_test,A,weighted,ax,2,0.11524801,14,x * ((-0.80618066 / square((square(x) + 0.08266668) + square(y))) + -0.18897595),"{""0"": 0.11524804, ""1"": 0.11524806, ""2"": 0.11524801}",-0.189*x - 0.8062*x/(x**2 + y**2 + 0.08267)**2
+ctx100_seed3,trained,in_range_test,A,weighted,ay,2,0.13493323,20,(((x * -0.14533375) + (y / square((square(y) + 0.0820265) + square(x)))) + (y * 0.3493112)) * -0.8192656,"{""0"": 0.16106394, ""1"": 0.22556973, ""2"": 0.13493323}",0.1191*x - 0.2862*y - 0.8193*y/(x**2 + y**2 + 0.08203)**2
+ctx2_rand1,random,in_range_test,A,as_written,ax,0,7.1420426,16,((x * -23.997654) - (1.646285 / (x + (square(y) / (x - y))))) + -1.581948,"{""0"": 7.1420426}",-24.0*x - 1.582 - 1.646/(x + y**2/(x - y))
+ctx2_rand1,random,in_range_test,A,as_written,ay,0,5.2196665,17,((y / -0.1210315) + ((x + y) / ((-0.049890116 - square(x)) - square(y)))) / 0.32500577,"{""0"": 5.2196665}",(-3.077*x - 25.42*y*(x**2 + y**2 + 0.04989) - 3.077*y)/(x**2 + y**2 + 0.04989)
+ctx2_rand1,random,in_range_test,A,weighted,ax,0,9.38261,17,((((y * 1.8998333) - x) / (square(x) + square(y))) + -2.0500772) - (x * 24.241808),"{""0"": 9.38261, ""1"": 9.418253, ""2"": 12.258775}",(-x + 1.9*y - (24.24*x + 2.05)*(x**2 + y**2))/(x**2 + y**2)
+ctx2_rand1,random,in_range_test,A,weighted,ay,0,10.4641905,15,(((x + y) / (square(y) + square(x))) * -1.8742638) + (y * -25.832924),"{""0"": 10.4641905, ""1"": 10.4641905, ""2"": 10.464192}",(-1.874*x - 25.83*y*(x**2 + y**2) - 1.874*y)/(x**2 + y**2)
+ctx2_seed1,trained,in_range_test,A,as_written,ax,0,5.0228558,6,x / (-0.045354474 - square(x)),"{""0"": 5.0228558}",-x/(x**2 + 0.04535)
+ctx2_seed1,trained,in_range_test,A,as_written,ay,0,3.6348977,9,y / ((square(y) / -1.5923351) - square(x)),"{""0"": 3.6348977}",-y/(x**2 + 0.628*y**2)
+ctx2_seed1,trained,in_range_test,A,weighted,ax,0,1.7087278,9,(x / (square(y) + square(x))) * -1.2075981,"{""0"": 1.7087278, ""1"": 1.7087278, ""2"": 1.7087278}",-1.208*x/(x**2 + y**2)
+ctx2_seed1,trained,in_range_test,A,weighted,ay,0,1.6943294,8,-1.227679 / ((square(x) / y) + y),"{""0"": 1.6943294, ""1"": 1.6943294, ""2"": 1.6943294}",-1.228*y/(x**2 + y**2)
+ctx2_seed1_nf,noise_free,in_range_test,A,as_written,ax,0,1.730338,11,(x * 2.1111164) / ((0.0049708914 - square(x)) - square(y)),"{""0"": 1.730338}",-2.111*x/(x**2 + y**2 - 0.004971)
+ctx2_seed1_nf,noise_free,in_range_test,A,as_written,ay,0,2.1232195,9,(-2.3029776 / (square(y) + square(x))) * y,"{""0"": 2.1232195}",-2.303*y/(x**2 + y**2)
+ctx2_seed1_nf,noise_free,in_range_test,A,weighted,ax,0,0.0085300235,11,x / (-0.0075390246 - sqrt(cube(square(x) + square(y)))),"{""0"": 0.0085300235, ""1"": 0.010155434, ""2"": 0.009521426}",-x/((x**2 + y**2)**(3/2) + 0.007539)
+ctx2_seed1_nf,noise_free,in_range_test,A,weighted,ay,0,0.00916061,13,y / (cube(sqrt(square(x) + (square(y) + 0.025489355))) * -0.88246673),"{""0"": 0.00916061, ""1"": 0.010091567, ""2"": 0.01009157}",-1.133*y/(x**2 + y**2 + 0.02549)**(3/2)
+ctx2_seed2,trained,in_range_test,A,as_written,ax,0,5.3829465,6,x / (-0.043531798 - square(x)),"{""0"": 5.3829465}",-x/(x**2 + 0.04353)
+ctx2_seed2,trained,in_range_test,A,as_written,ay,0,3.754128,9,(-1.5674855 / (square(y) + square(x))) * y,"{""0"": 3.754128}",-1.567*y/(x**2 + y**2)
+ctx2_seed2,trained,in_range_test,A,weighted,ax,0,1.7424074,9,x / ((0.011564372 - square(x)) - square(y)),"{""0"": 1.7424074, ""1"": 1.7468908, ""2"": 1.7424074}",-x/(x**2 + y**2 - 0.01156)
+ctx2_seed2,trained,in_range_test,A,weighted,ay,0,1.7214649,9,(y / (square(y) + square(x))) * -1.3802099,"{""0"": 1.7214649, ""1"": 1.7214649, ""2"": 1.723971}",-1.38*y/(x**2 + y**2)
+ctx2_seed2_nf,noise_free,in_range_test,A,as_written,ax,0,1.7916415,9,(x * -2.265446) / (square(y) + square(x)),"{""0"": 1.7916415}",-2.265*x/(x**2 + y**2)
+ctx2_seed2_nf,noise_free,in_range_test,A,as_written,ay,0,2.1159616,9,(y * -2.291328) / (square(x) + square(y)),"{""0"": 2.1159616}",-2.291*y/(x**2 + y**2)
+ctx2_seed2_nf,noise_free,in_range_test,A,weighted,ax,1,0.0068694158,11,x / (-0.0074581625 - cube(sqrt(square(x) + square(y)))),"{""0"": 0.0072148875, ""1"": 0.0068694158, ""2"": 0.0068694158}",-x/((x**2 + y**2)**(3/2) + 0.007458)
+ctx2_seed2_nf,noise_free,in_range_test,A,weighted,ay,1,0.006970731,15,(x * -0.019002756) - (y / sqrt(cube((square(x) + 0.019378273) + square(y)))),"{""0"": 0.007368503, ""1"": 0.006970731, ""2"": 0.0070330435}",-0.019*x - y/(x**2 + y**2 + 0.01938)**(3/2)
+ctx2_seed3,trained,in_range_test,A,as_written,ax,0,3.4576664,9,x / ((square(x) * -0.624143) - square(y)),"{""0"": 3.4576664}",-x/(0.6241*x**2 + y**2)
+ctx2_seed3,trained,in_range_test,A,as_written,ay,0,3.5081635,9,(y * -1.4927427) / (square(x) + square(y)),"{""0"": 3.5081635}",-1.493*y/(x**2 + y**2)
+ctx2_seed3,trained,in_range_test,A,weighted,ax,1,1.6488318,9,x / ((square(x) * -0.7437042) - square(y)),"{""0"": 1.6508275, ""1"": 1.6488318, ""2"": 1.648832}",-x/(0.7437*x**2 + y**2)
+ctx2_seed3,trained,in_range_test,A,weighted,ay,0,1.6637406,9,y / ((0.008800665 - square(x)) - square(y)),"{""0"": 1.6637406, ""1"": 1.6637406, ""2"": 1.6637406}",-y/(x**2 + y**2 - 0.008801)
+ctx2_seed3_nf,noise_free,in_range_test,A,as_written,ax,0,1.7179418,9,(x * -2.2472765) / (square(y) + square(x)),"{""0"": 1.7179418}",-2.247*x/(x**2 + y**2)
+ctx2_seed3_nf,noise_free,in_range_test,A,as_written,ay,0,2.0210145,9,(y / (square(x) + square(y))) * -2.32472,"{""0"": 2.0210145}",-2.325*y/(x**2 + y**2)
+ctx2_seed3_nf,noise_free,in_range_test,A,weighted,ax,1,0.008490515,16,(y * -0.039014965) + ((x * -1.2411475) / square((square(y) + 0.12459001) + square(x))),"{""0"": 0.009247436, ""1"": 0.008490515, ""2"": 0.00849054}",-1.241*x/(x**2 + y**2 + 0.1246)**2 - 0.03901*y
+ctx2_seed3_nf,noise_free,in_range_test,A,weighted,ay,1,0.0071472046,28,(y / (((square(x) + ((cube((square(y) + square(x)) * -0.18920873) + square(y)) + 0.69907093)) * (square(y) + square(x))) * -0.5324966)) + 0.034656826,"{""0"": 0.0077310465, ""1"": 0.0071472046, ""2"": 0.007451645}",-1.878*y/((x**2 + y**2)*(x**2 + y**2 - 0.006774*(x**2 + y**2)**3 + 0.6991)) + 0.03466
+noisy_ctx100_seed1,noisy_truth,in_range_test,A,as_written,ax,0,1.7657945,10,x / cube((-0.23012328 - square(y)) - square(x)),"{""0"": 1.7657945}",-x/(x**2 + y**2 + 0.2301)**3
+noisy_ctx100_seed1,noisy_truth,in_range_test,A,as_written,ay,0,2.553409,8,-2.28514 / ((square(x) / y) + y),"{""0"": 2.553409}",-2.285*y/(x**2 + y**2)
+noisy_ctx100_seed1,noisy_truth,in_range_test,A,weighted,ax,0,0.13899608,10,x / (-0.035664782 - square(square(x) + square(y))),"{""0"": 0.13899608, ""1"": 0.13899608, ""2"": 0.13899608}",-x/((x**2 + y**2)**2 + 0.03566)
+noisy_ctx100_seed1,noisy_truth,in_range_test,A,weighted,ay,0,0.18486981,9,y / ((0.011400839 - square(x)) - square(y)),"{""0"": 0.18486981, ""1"": 0.18486981, ""2"": 0.18934534}",-y/(x**2 + y**2 - 0.0114)
+noisy_ctx2_seed1,noisy_truth,in_range_test,A,as_written,ax,0,7.0032196,9,(x / -0.44410065) / (square(x) + square(y)),"{""0"": 7.0032196}",-2.252*x/(x**2 + y**2)
+noisy_ctx2_seed1,noisy_truth,in_range_test,A,as_written,ay,0,6.7150187,9,(y * -2.2433786) / (square(y) + square(x)),"{""0"": 6.7150187}",-2.243*y/(x**2 + y**2)
+noisy_ctx2_seed1,noisy_truth,in_range_test,A,weighted,ax,0,1.7747874,8,-1.39539 / ((square(y) / x) + x),"{""0"": 1.7747874, ""1"": 1.7747874, ""2"": 1.7747874}",-1.395*x/(x**2 + y**2)
+noisy_ctx2_seed1,noisy_truth,in_range_test,A,weighted,ay,1,1.7132853,9,y / ((0.011086385 - square(y)) - square(x)),"{""0"": 1.7186259, ""1"": 1.7132853, ""2"": 1.7132853}",-y/(x**2 + y**2 - 0.01109)
+truth,truth,in_range_test,A,as_written,ax,0,1.7965897,9,(x / (square(x) + square(y))) / -0.44322705,"{""0"": 1.7965897}",-2.256*x/(x**2 + y**2)
+truth,truth,in_range_test,A,as_written,ay,0,2.0966148,11,(y * 2.159032) / ((0.0039232266 - square(x)) - square(y)),"{""0"": 2.0966148}",-2.159*y/(x**2 + y**2 - 0.003923)
+truth,truth,in_range_test,A,weighted,ax,2,0.0013485043,11,x / (-0.0076079154 - sqrt(cube(square(y) + square(x)))),"{""0"": 0.001473621, ""1"": 0.0015614099, ""2"": 0.0013485043}",-x/((x**2 + y**2)**(3/2) + 0.007608)
+truth,truth,in_range_test,A,weighted,ay,0,0.0015865967,13,(y * -1.0119046) / (sqrt(cube(square(y) + square(x))) + 0.0069535687),"{""0"": 0.0015865967, ""1"": 0.0018090619, ""2"": 0.0018078713}",-1.012*y/((x**2 + y**2)**(3/2) + 0.006954)
+ctx100_seed1,trained,ood_wide,A,as_written,ax,0,9.605068,11,(x * ((square(x) + square(y)) + -4.5388727)) * -0.40441257,"{""0"": 9.605068}",-0.4044*x*(x**2 + y**2 - 4.539)
+ctx100_seed1,trained,ood_wide,A,as_written,ay,0,9.154361,11,y * (((square(x) + square(y)) * -0.40861735) + 1.723533),"{""0"": 9.154361}",y*(-0.4086*x**2 - 0.4086*y**2 + 1.724)
+ctx100_seed1,trained,ood_wide,A,weighted,ax,1,0.46698722,13,((cube(x) - y) + (x * (square(y) + -1.6203465))) * -0.24315688,"{""0"": 0.47879732, ""1"": 0.46698722, ""2"": 0.47879732}",-0.2432*x**3 - 0.2432*x*(y**2 - 1.62) + 0.2432*y
+ctx100_seed1,trained,ood_wide,A,weighted,ay,0,0.33178428,22,(x + ((square((square(x) + square(y)) + (6.3673 / (square(x) + square(y)))) * y) * 0.04105224)) * -0.3390381,"{""0"": 0.33178428, ""1"": 0.37958774, ""2"": 0.33178478}",-0.339*x - 0.01392*y*((x**2 + y**2)**2 + 6.367)**2/(x**2 + y**2)**2
+ctx2_seed1,trained,ood_wide,A,as_written,ax,0,2.9899085,18,(((square(y) - 5.2556963) * x) + cube(x * 0.88114244)) * (-0.2669452 - square(x * 0.0921801)),"{""0"": 2.9899085}",-x*(0.008497*x**2 + 0.2669)*(0.6841*x**2 + y**2 - 5.256)
+ctx2_seed1,trained,ood_wide,A,as_written,ay,0,2.5135427,22,((cube(y) + x) + (y * ((cube(square(x) + square(y)) * 0.00045056868) + (square(x) + -6.843025)))) * -0.23964788,"{""0"": 2.5135427}",-0.2396*x - 0.2396*y**3 - 0.2396*y*(x**2 + 0.0004506*(x**2 + y**2)**3 - 6.843)
+ctx2_seed1,trained,ood_wide,A,weighted,ax,2,1.4883728,16,(((square(square(y) + square(x)) * -0.009064705) + 0.407776) * x) + (y * 0.46622702),"{""0"": 1.4883734, ""1"": 1.4883734, ""2"": 1.4883728}",-x*(0.009065*(x**2 + y**2)**2 - 0.4078) + 0.4662*y
+ctx2_seed1,trained,ood_wide,A,weighted,ay,0,1.2748287,16,(((square(square(y) + square(x)) + -42.81231) / -107.065956) * y) + (x * -0.5206343),"{""0"": 1.2748287, ""1"": 1.3702344, ""2"": 1.2748287}",-0.5206*x - 0.00934*y*((x**2 + y**2)**2 - 42.81)
