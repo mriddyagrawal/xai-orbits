@@ -488,3 +488,67 @@ controls only:
 - A randomized-weights 2-step model has R² far below zero against a_FD, and a
   two-iteration test search on it returned a_x ≈ −26·x, the linear pull toward
   the origin that section 9 predicted from the readout's algebra.
+
+## 11. Amendments made before results
+
+### 2026-11-30, 03:51: four amendments from Mridul
+
+**State of the work when these were made.** The three 2-step models had
+finished training and the three 100-step models were still training. The
+training summaries on disk had not been opened. No readout, probe or symbolic
+regression had been run on any trained model. What had been seen is listed at
+the end of section 10: the pipeline's behavior on the true orbits and on a
+randomized-weights model, from the control-only smoke test.
+
+Where an amendment conflicts with the text above, the amendment wins.
+
+**A1. Rows.** Verdicts stay on rows with t ≥ 20. In addition:
+- the radius range of the rows kept (all t ≥ 20 rows, and the grading sample)
+  is reported for every data set;
+- for the 2-step models, which need no warm-up, accuracy, faithfulness and
+  agreement with a_FD are also reported on the all-t grading sample
+  (held-out orbits, t ≥ 1, radius-stratified) as a secondary result. The
+  formula graded there is the one fitted on the t ≥ 20 fit sample; no separate
+  search is run on all-t rows.
+
+**A2. Seeds.** No change: a hypothesis holds for a context if it holds for at
+least 2 of its 3 seeds, and every seed is reported.
+
+**A3. The 5% finite-difference fallback applies to correctness only.**
+This replaces the "Resolved range" paragraph of section 6.
+- **Faithfulness is always judged on the full grading sample.** The resolved
+  range never decides a faithfulness verdict.
+- **"Learned"** is likewise always judged on the full grading sample.
+- **Correctness is reported both ways:** without the fallback (the full grid in
+  range; the full grading sample out of range) and with it (grid radii, or
+  grading-sample rows, inside resolved bins only). As before, where the
+  ceiling rule marks the no-fallback correctness verdict uninformative, the
+  with-fallback verdict is the one interpreted. The four-outcome label is
+  given for both.
+- **How much the fallback removes** is reported for every data set, and for
+  ood_tight in particular: the number of resolved radius bins, the radius
+  range kept, and the share of t ≥ 20 rows and of grading-sample rows that
+  fall in unresolved bins.
+- Scores computed on resolved rows only (model accuracy, formula against â)
+  remain in the result files as diagnostics. They are labelled as such and
+  decide nothing.
+
+*Expected consequence, stated now.* The smoke test already showed that
+Newton's law itself reaches only R² = 0.39 against a_FD on the full in-range
+grading sample, because a_FD at small radii depends on the orbit's velocity.
+For a model that predicts accurately, â is close to a_FD, so no formula of
+position alone is likely to reach R² ≥ 0.99 against it on the full sample.
+The in-range faithfulness test may therefore be failed by every formula for
+every accurate model. The ceiling rule will flag that (uninformative), there
+is no fallback verdict for it, and H2 and H3, which both require "Faithful in
+range", may come out as failed or untestable for that reason. That would be
+reported as it is: a statement about what a position-only formula can be
+faithful to at this time step.
+
+**A4. "Learned" is defined from behavior only.** No change was needed. Section
+6 already defines it as pooled R² ≥ 0.99 between the model's implied
+accelerations and the true orbits' finite-difference accelerations, separately
+on the in-range set and on each out-of-range set. Probe R² appears nowhere in
+that definition, and the inside-view mapping of section 7 uses the same
+behavioral test for its "learned" column. The only clarification is in A3: it
+is judged on the full grading sample.
