@@ -48,6 +48,7 @@ class Protocol:
     weighted: bool
     niterations: int
     seeds: tuple[int, ...]
+    resolved_only: bool = False  # fit only on rows whose radius bin is resolved
 
 
 # "weighted" carries the verdicts. "as_written" is the search exactly as first
@@ -56,6 +57,10 @@ class Protocol:
 PROTOCOLS: dict[str, Protocol] = {
     "weighted": Protocol("weighted", weighted=True, niterations=400, seeds=(0, 1, 2)),
     "as_written": Protocol("as_written", weighted=False, niterations=100, seeds=(0,)),
+    # The conditional fallback of PREREGISTRATION.md section 10: the weighted protocol,
+    # fitted only on fit-sample rows inside resolved radius bins.
+    "weighted_resolved": Protocol("weighted_resolved", weighted=True, niterations=400, seeds=(0, 1, 2),
+                                  resolved_only=True),
     # Two-iteration protocol used only to smoke-test the pipeline; never reported.
     "smoke": Protocol("smoke", weighted=True, niterations=2, seeds=(0, 1)),
 }
@@ -272,7 +277,10 @@ def run_task(task: dict, data_dir: str, task_dir: str, scratch_dir: str) -> dict
     protocol = PROTOCOLS[task["protocol"]]
     table = load_table(subject_table_path(task["subject"], task["dataset"], Path(data_dir)))
     samples = build_samples(table)
-    rows = table.iloc[samples.fit]
+    fit_rows = samples.fit
+    if protocol.resolved_only:
+        fit_rows = fit_rows[in_resolved_range(table["r"].to_numpy()[fit_rows], samples)]
+    rows = table.iloc[fit_rows]
     X = rows[["x", "y"]].to_numpy(dtype=np.float64)
     target = vec(rows, "hat")
     y = target[:, COMPONENTS.index(task["component"])]
@@ -339,6 +347,7 @@ def collect_run(subject: str, dataset: str, library: str, protocol: str, task_di
     return {
         "subject": subject, "dataset": dataset, "library": library, "protocol": protocol,
         "weighted": proto.weighted, "niterations": proto.niterations, "search_seeds": list(proto.seeds),
+        "resolved_only": proto.resolved_only,
         "n_fit_rows": per_seed["ax"][0]["n_fit_rows"],
         "settings": per_seed["ax"][0]["settings"],
         "pysr_version": per_seed["ax"][0]["pysr_version"],

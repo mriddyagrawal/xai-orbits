@@ -18,6 +18,14 @@ Writes to results/symreg/:
   grades_form.csv  direction / exponent / strength test on the grid
   ceilings.csv     the best case per data set (truth-control formula and Newton)
   verdicts.csv     learned / faithful / correct and the four-outcome label
+
+Verdict rules (PREREGISTRATION.md sections 6, 7 and amendment A3):
+  learned    R^2(a_hat, a_FD) >= 0.99 on the full grading sample (t >= 20)
+  faithful   R^2(formula, a_hat) >= 0.99 on the full grading sample; never restricted
+  correct    reported twice: without the 5% finite-difference fallback, and with
+             it (radii inside resolved bins only). In range it is the
+             direction / exponent / strength test on the grid; out of range it
+             is R^2(formula, a_FD) >= 0.99 on that set's grading sample.
 """
 
 from __future__ import annotations
@@ -55,12 +63,15 @@ def kind_of(subject: str) -> str:
     return "random" if "_rand" in subject else "trained"
 
 
-def row_sets(table: pd.DataFrame, samples: symreg.Samples) -> dict[str, np.ndarray]:
+def row_sets(table: pd.DataFrame, samples: symreg.Samples) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """Named row selections, each with the radius-bin edges used for relative weights."""
     r = table["r"].to_numpy()
+    all_t = symreg.build_samples(table, t_min=1)
     return {
-        "grade": samples.grade,
-        "grade_resolved": samples.grade[symreg.in_resolved_range(r[samples.grade], samples)],
-        "held_primary": samples.held_primary,
+        "grade": (samples.grade, samples.edges),
+        "grade_resolved": (samples.grade[symreg.in_resolved_range(r[samples.grade], samples)], samples.edges),
+        "held_primary": (samples.held_primary, samples.edges),
+        "grade_all_t": (all_t.grade, all_t.edges),  # secondary: all t (amendment A1)
     }
 
 
@@ -132,19 +143,19 @@ def main() -> None:
         samples = symreg.build_samples(truth)
         sets = row_sets(truth, samples)
         grid = grids(dataset, truth, samples)
-        refs = {"full": reference_law(truth, sets["grade"], grid["full"]),
-                "resolved": reference_law(truth, sets["grade_resolved"], grid["resolved"])}
+        refs = {"full": reference_law(truth, sets["grade"][0], grid["full"]),
+                "resolved": reference_law(truth, sets["grade_resolved"][0], grid["resolved"])}
 
         def grade(subject: str, source: str, formula: grading.Formula, table: pd.DataFrame, meta: dict):
             out = {}
-            for name, rows in sets.items():
+            for name, (rows, edges) in sets.items():
                 if len(rows) == 0:
                     continue
                 sub = table.iloc[rows]
                 pred = formula(sub["x"].to_numpy(), sub["y"].to_numpy())
                 r = sub["r"].to_numpy()
-                faith = grading.agreement(pred, readout.vec(sub, "hat"), r, samples.edges)
-                world = grading.agreement(pred, readout.vec(sub, "fd"), r, samples.edges)
+                faith = grading.agreement(pred, readout.vec(sub, "hat"), r, edges)
+                world = grading.agreement(pred, readout.vec(sub, "fd"), r, edges)
                 out[name] = (faith, world)
                 rows_out.append({"subject": subject, "kind": kind_of(subject), "dataset": dataset,
                                  "source": source, **meta, "rows": name,
@@ -167,6 +178,11 @@ def main() -> None:
                    "resolved_r_hi": float(samples.edges[1:][samples.resolved].max()) if samples.resolved.any() else np.nan,
                    "p_ref_full": refs["full"][0], "k_ref_full": refs["full"][1],
                    "p_ref_resolved": refs["resolved"][0], "k_ref_resolved": refs["resolved"][1]}
+        res_rows, _ = sets["grade_resolved"]
+        grade_rows, _ = sets["grade"]
+        ceiling["grading_rows"] = int(len(grade_rows))
+        ceiling["grading_rows_removed_by_fallback"] = int(len(grade_rows) - len(res_rows))
+        ceiling["share_of_grading_rows_removed_by_fallback"] = float(1 - len(res_rows) / len(grade_rows))
         for name, tag in (("grade", "full"), ("grade_resolved", "resolved")):
             ceiling[f"newton_r2_vs_afd_{tag}"] = newton_rows[name][1]["r2"] if name in newton_rows else np.nan
             ceiling[f"newton_correct_{tag}"] = newton_form[tag]["correct"] if tag in newton_form else False
@@ -194,7 +210,7 @@ def main() -> None:
                 continue
             table = readout.load_table(path)
             learned = {}
-            for name, rows in sets.items():
+            for name, (rows, _) in sets.items():
                 if len(rows):
                     sub = table.iloc[rows]
                     learned[name] = readout.pooled_r2(readout.vec(sub, "hat"), readout.vec(sub, "fd"))
@@ -220,35 +236,50 @@ def main() -> None:
                     for seed in run["search_seeds"]:
                         grade(subject, f"{source}:seed{seed}", formula_of(run, seed), table, meta)
 
-                for name, tag in (("grade", "full"), ("grade_resolved", "resolved")):
-                    if name not in g_rows:
-                        continue
-                    faith, world = g_rows[name]
-                    is_learned = bool(learned[name] >= grading.R2_THRESHOLD)
-                    faithful = bool(faith["r2"] >= grading.R2_THRESHOLD)
-                    correct_form = bool(g_form[tag]["correct"]) if tag in g_form else False
-                    correct_data = bool(world["r2"] >= grading.R2_THRESHOLD)
+                if "grade" not in g_rows:
+                    continue
+                faith, world = g_rows["grade"]
+                is_learned = bool(learned["grade"] >= grading.R2_THRESHOLD)   # full sample, always
+                faithful = bool(faith["r2"] >= grading.R2_THRESHOLD)          # full sample, always
+                diag = g_rows.get("grade_resolved")
+                informative_c = {}
+                for fallback, tag, name in ((False, "full", "grade"), (True, "resolved", "grade_resolved")):
+                    informative_c[fallback] = (ceiling[f"correctness_test_informative_{tag}"]
+                                               if dataset == IN_RANGE
+                                               else ceiling[f"ood_correctness_test_informative_{tag}"])
+                for fallback, tag, name in ((False, "full", "grade"), (True, "resolved", "grade_resolved")):
+                    have_form = tag in g_form
+                    have_rows = name in g_rows
+                    correct_form = bool(g_form[tag]["correct"]) if have_form else False
+                    world_r2 = g_rows[name][1]["r2"] if have_rows else np.nan
+                    correct_data = bool(have_rows and world_r2 >= grading.R2_THRESHOLD)
                     correct = correct_form if dataset == IN_RANGE else correct_data
-                    informative_f = ceiling[f"faithfulness_test_informative_{tag}"]
-                    informative_c = (ceiling[f"correctness_test_informative_{tag}"] if dataset == IN_RANGE
-                                     else ceiling[f"ood_correctness_test_informative_{tag}"])
+                    has_verdict = have_form if dataset == IN_RANGE else have_rows
+                    # the no-fallback verdict is interpreted unless the ceiling rule marks it uninformative
+                    interpreted = (not fallback) if informative_c[False] else fallback
                     verdict_out.append({
                         "subject": subject, "kind": kind_of(subject), "dataset": dataset, "source": source,
-                        "library": lib, "protocol": proto, "range": tag,
-                        "r2_ahat_vs_afd": learned[name], "learned": is_learned,
+                        "library": lib, "protocol": proto,
+                        "correctness_fallback": "with" if fallback else "without",
+                        "interpreted": bool(interpreted),
+                        "has_correctness_verdict": bool(has_verdict),
+                        "r2_ahat_vs_afd": learned["grade"], "learned": is_learned,
                         "faith_r2": faith["r2"], "faith_r2_relative": faith["r2_relative"],
                         "faith_median_rel_err": faith["median_rel_err"], "faithful": faithful,
-                        "world_r2": world["r2"], "world_median_rel_err": world["median_rel_err"],
+                        "world_r2": world_r2,
+                        "world_median_rel_err": g_rows[name][1]["median_rel_err"] if have_rows else np.nan,
                         "correct_form": correct_form, "correct_data": correct_data, "correct": correct,
-                        "mean_cosine": g_form[tag]["mean_cosine"] if tag in g_form else np.nan,
-                        "p": g_form[tag]["p"] if tag in g_form else np.nan,
-                        "k": g_form[tag]["k"] if tag in g_form else np.nan,
-                        "p_ref": g_form[tag]["p_ref"] if tag in g_form else np.nan,
-                        "k_ref": g_form[tag]["k_ref"] if tag in g_form else np.nan,
-                        "correct_form_with_relative_p": bool(g_form[tag]["correct_with_relative_p"]) if tag in g_form else False,
-                        "faithfulness_test_informative": informative_f,
-                        "correctness_test_informative": informative_c,
+                        "mean_cosine": g_form[tag]["mean_cosine"] if have_form else np.nan,
+                        "p": g_form[tag]["p"] if have_form else np.nan,
+                        "k": g_form[tag]["k"] if have_form else np.nan,
+                        "p_ref": g_form[tag]["p_ref"] if have_form else np.nan,
+                        "k_ref": g_form[tag]["k_ref"] if have_form else np.nan,
+                        "correct_form_with_relative_p": bool(g_form[tag]["correct_with_relative_p"]) if have_form else False,
+                        "faithfulness_test_informative": ceiling["faithfulness_test_informative_full"],
+                        "correctness_test_informative": informative_c[fallback],
                         "outcome": grading.outcome(is_learned, faithful, correct),
+                        "diagnostic_r2_ahat_vs_afd_resolved_rows": learned.get("grade_resolved", np.nan),
+                        "diagnostic_faith_r2_resolved_rows": diag[0]["r2"] if diag else np.nan,
                     })
 
     pd.DataFrame(rows_out).to_csv(args.results_dir / "grades_rows.csv", index=False)
@@ -267,8 +298,9 @@ def main() -> None:
         "correct_out_of_range": "pooled R^2 >= 0.99 against a_FD on that set's grading sample",
     }, indent=2) + "\n")
 
-    main_v = verdicts[(verdicts.source == "in_range:A:weighted") & (verdicts.range == "full")]
-    cols = ["subject", "dataset", "learned", "faithful", "correct", "faith_r2", "world_r2", "p", "k"]
+    main_v = verdicts[(verdicts.source == "in_range:A:weighted") & verdicts.interpreted]
+    cols = ["subject", "dataset", "correctness_fallback", "learned", "faithful", "correct", "faith_r2",
+            "world_r2", "p", "k"]
     print(main_v[cols].round(3).to_string(index=False))
     print(f"wrote grades to {args.results_dir}")
 

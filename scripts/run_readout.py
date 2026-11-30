@@ -14,6 +14,7 @@ Committed summaries go to results/readout/:
   accuracy.csv            model accuracy on each row selection
   snr_by_radius.csv       signal-to-noise of the readout per radius bin
   resolved_bins.csv       where the finite difference is within 5% of -r/r^3
+  rows_summary.csv        radius range of the rows kept, and how much the 5% fallback removes
   quick_checks.csv        log-log slope and direction cosine of a_hat
   error_anatomy.csv       exploratory: readout error vs position and last step
   noise_levels.csv        the per-bin noise used for each noisy-truth control
@@ -65,7 +66,7 @@ def main() -> None:
 
     subjects = [(T.model_id(c, s, trained), c, s, trained)
                 for trained in (True, False) for c in args.contexts for s in args.seeds]
-    accuracy, snr, quick, anatomy, resolved_rows, noise_rows = [], [], [], [], [], []
+    accuracy, snr, quick, anatomy, resolved_rows, noise_rows, rows_summary = [], [], [], [], [], [], []
 
     def summarize(subject: str, kind: str, dataset: str, table: pd.DataFrame, sel: dict, edges, edges_all):
         for name, rows in sel.items():
@@ -96,6 +97,26 @@ def main() -> None:
         sel = row_selections(truth)
         summarize("truth", "truth", dataset, truth, sel, samples.edges, edges_all)
 
+        r_all = truth["r"].to_numpy()
+        prim_mask = (truth["t"] >= sampling.T_MIN_PRIMARY).to_numpy()
+        res_prim = symreg.in_resolved_range(r_all[prim_mask], samples)
+        res_grade = symreg.in_resolved_range(r_all[sel["grade"]], samples)
+        rows_summary.append({
+            "dataset": dataset,
+            "rows_t>=20": int(prim_mask.sum()),
+            "r_min_t>=20": float(r_all[prim_mask].min()), "r_max_t>=20": float(r_all[prim_mask].max()),
+            "rows_all_t": int(len(truth)), "r_min_all_t": float(r_all.min()), "r_max_all_t": float(r_all.max()),
+            "grading_sample_rows": int(len(sel["grade"])),
+            "grading_sample_r_min": float(r_all[sel["grade"]].min()),
+            "grading_sample_r_max": float(r_all[sel["grade"]].max()),
+            "fit_sample_rows": int(len(samples.fit)),
+            "all_t_grading_sample_rows": int(len(sel["grade_all_t"])),
+            "radius_bins_resolved": int(samples.resolved.sum()), "radius_bins_total": int(len(samples.resolved)),
+            "resolved_r_min": float(samples.edges[:-1][samples.resolved].min()) if samples.resolved.any() else np.nan,
+            "resolved_r_max": float(samples.edges[1:][samples.resolved].max()) if samples.resolved.any() else np.nan,
+            "share_of_t>=20_rows_removed_by_fallback": float(1 - res_prim.mean()),
+            "share_of_grading_sample_removed_by_fallback": float(1 - res_grade.mean()),
+        })
         prim = truth[truth["t"] >= sampling.T_MIN_PRIMARY]
         gap = readout.snr_by_radius(prim, samples.edges)[["bin", "r_lo", "r_hi", "n", "median_rel_gap_fd_vs_analytic"]]
         gap.insert(0, "dataset", dataset)
@@ -131,6 +152,7 @@ def main() -> None:
     pd.DataFrame(quick).to_csv(args.out / "quick_checks.csv", index=False)
     pd.DataFrame(anatomy).to_csv(args.out / "error_anatomy.csv", index=False)
     pd.concat(resolved_rows, ignore_index=True).to_csv(args.out / "resolved_bins.csv", index=False)
+    pd.DataFrame(rows_summary).to_csv(args.out / "rows_summary.csv", index=False)
     if noise_rows:
         pd.concat(noise_rows, ignore_index=True).to_csv(args.out / "noise_levels.csv", index=False)
     (args.out / "config.json").write_text(json.dumps({
