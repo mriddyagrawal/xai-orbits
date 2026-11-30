@@ -570,3 +570,39 @@ match the paper and the shortfall comes from held-out scoring.
 Mridul chose to continue to steps 7 to 10. H1 is recorded as: not supported
 for force under the pre-registered held-out test, reproduced under the
 paper's in-sample protocol, supported for geometry. No threshold was changed.
+
+## 13. Exploratory addition made AFTER results
+
+### 2026-11-30, 04:40: 2-step models trained without input noise
+
+This was added after the main results were known. It is not part of the
+pre-registered tests and changes none of their verdicts.
+
+**What was known.** No trained model had passed "learned", and no formula read
+from a trained model was an inverse-square law. The truth control had passed
+on the resolved radii, and the noisy-truth control for the 2-step model had
+come back as the same 1/r law as the 2-step model itself, which points at
+readout noise as the cause.
+
+**Why.** Mridul asked for a Newtonian model that the method can find. The
+upstream recipe adds noise of scale 0.1 to the inputs, about the distance a
+planet moves in one step, so a 2-step model trained that way cannot predict
+precisely. Removing the noise tests that explanation directly and gives the
+outside view a model that had the chance to learn the law to readout
+precision.
+
+**What is run.** Three 2-step models (seeds 1, 2, 3), identical to the
+upstream recipe except `noise_scale = 0`, trained on the GPU (MPS) because the
+CPU cores were busy with searches. Then the same readout, the same weighted
+and as-written searches (library A), and the same grading with the same
+thresholds. Model ids end in `_nf`. Results are kept apart in
+`results/noise_free/` and in rows marked `noise_free` of the symbolic
+regression tables.
+
+**How it will be reported.** As exploratory, whatever it shows. If these
+models fail too, that is reported the same way.
+
+**Further cut, same time.** To make room, the out-of-range refits were reduced
+again: only ood_wide, for the seed-1 model of each context. ood_wide is the
+one out-of-range set on which both tests are informative. The remaining
+noisy-truth controls (seeds 2 and 3) were not run.

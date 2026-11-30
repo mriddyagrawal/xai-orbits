@@ -60,6 +60,8 @@ def kind_of(subject: str) -> str:
         return "truth"
     if subject.startswith("noisy_"):
         return "noisy_truth"
+    if subject.endswith("_nf"):
+        return "noise_free"  # exploratory variant trained without input noise
     return "random" if "_rand" in subject else "trained"
 
 

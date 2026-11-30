@@ -62,10 +62,14 @@ def main() -> None:
     parser.add_argument("--checkpoint-dir", type=Path, default=CHECKPOINT_DIR)
     parser.add_argument("--out", type=Path, default=RESULTS_DIR / "readout")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--tag", default="",
+                        help="suffix of a model variant, e.g. _nf for the models trained without input noise; "
+                             "only trained models with that suffix are read out")
     args = parser.parse_args()
 
-    subjects = [(T.model_id(c, s, trained), c, s, trained)
-                for trained in (True, False) for c in args.contexts for s in args.seeds]
+    kinds = (True,) if args.tag else (True, False)
+    subjects = [(T.model_id(c, s, trained) + args.tag, c, s, trained)
+                for trained in kinds for c in args.contexts for s in args.seeds]
     accuracy, snr, quick, anatomy, resolved_rows, noise_rows, rows_summary = [], [], [], [], [], [], []
 
     def summarize(subject: str, kind: str, dataset: str, table: pd.DataFrame, sel: dict, edges, edges_all):
@@ -124,14 +128,14 @@ def main() -> None:
         resolved_rows.append(gap)
 
         for subject, context, seed, trained in subjects:
-            ckpt = T.checkpoint_path(context, seed, trained, args.checkpoint_dir)
+            ckpt = args.checkpoint_dir / f"{subject}.pt"
             if not ckpt.exists():
                 print(f"[skip] {subject}: no checkpoint at {ckpt}")
                 continue
             model, _ = T.load_model(ckpt, args.device)
             table = readout.readout_table(model, traj)
             readout.save_table(table, symreg.subject_table_path(subject, dataset, args.data_dir))
-            kind = "trained" if trained else "random"
+            kind = ("noise_free" if args.tag == "_nf" else "trained") if trained else "random"
             summarize(subject, kind, dataset, table, sel, samples.edges, edges_all)
 
             if trained:
