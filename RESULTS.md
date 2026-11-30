@@ -783,7 +783,8 @@ Discovery works. **Round two was therefore dropped.**
 - **The models' formulas moved away from Newton, not toward it.** With the
   all-radii fit the exploratory seeds 1 and 2 gave exponents 1.947 and 1.948.
   With the resolved-radii fit they give 1.834 and 1.846. The small radii that
-  were removed are where these models' signal-to-noise is highest (25 to 75).
+  were removed are where these models' signal-to-noise is highest (roughly 20
+  to 75).
   What remains includes the outer bins, where it falls to between 1 and 5.
 - **The law is in the behavior and the search does not return it.** Newton's
   law itself, graded as a formula, scores R² 0.992, 0.991 and 0.987 against
