@@ -79,7 +79,7 @@ Writes `data/readout/` and `results/readout/`.
 
 Writes `results/probes/`, including `reproduction_check.json`.
 
-## 7. Symbolic regression, in range (about 45 minutes on 10 workers)
+## 7. Symbolic regression, in range (about 40 minutes on 10 workers)
 
 ```bash
 .venv/bin/python scripts/run_symreg.py --dataset in_range_test --libraries A --workers 10 \
@@ -91,16 +91,42 @@ Writes `results/probes/`, including `reproduction_check.json`.
 Each search is serial and deterministic; the script runs many of them at once
 and can be stopped and restarted. Writes `results/symreg/in_range_test/`.
 
-## 8. Out of range
+## 8. Out of range (about 7 minutes)
 
-The exact commands for this step depend on the conditional rule in
-`PREREGISTRATION.md` section 10 and are listed in `RESULTS.md` under
-"What was run".
+Grading the in-range formulas on the out-of-range sets needs no search; it
+happens in step 10. The refit that was run:
 
-## 9. Grade everything, update the manifest, draw the figures
+```bash
+.venv/bin/python scripts/run_symreg.py --dataset ood_wide --libraries A --workers 10 \
+  --subjects ctx2_seed1 ctx100_seed1
+```
+
+(`scripts/run_all_symreg.sh` runs steps 7 and 8 with refits on all three
+out-of-range sets, as first planned. The refits on ood_tight and ood_ecc were
+cancelled for time.)
+
+## 9. Exploratory addition: 2-step models without input noise (about 25 minutes)
+
+Added after the main results were known (`PREREGISTRATION.md` section 13).
+
+```bash
+for s in 1 2 3; do
+  .venv/bin/python scripts/train.py --context 2 --seed $s --noise-scale 0 --device mps --tag _nf &
+done; wait
+.venv/bin/python scripts/run_readout.py --contexts 2 --tag _nf --out results/noise_free/readout
+.venv/bin/python scripts/run_symreg.py --dataset in_range_test --libraries A --workers 10 \
+  --subjects ctx2_seed1_nf ctx2_seed2_nf ctx2_seed3_nf
+```
+
+These three models were trained on the GPU (MPS), unlike the six main models,
+because the CPU was busy. MPS training is not guaranteed to be bit-identical
+between runs.
+
+## 10. Grade everything, update the manifest, draw the figures
 
 ```bash
 .venv/bin/python scripts/grade_symreg.py
+.venv/bin/python scripts/make_tables.py > results/tables.md
 .venv/bin/python scripts/update_manifest.py
 .venv/bin/python scripts/make_figures.py
 ```
