@@ -1,0 +1,26 @@
+{
+  "r2_threshold": 0.99,
+  "selectivity_threshold": 0.1,
+  "contexts": {
+    "2": {
+      "force_r2_mean_over_seeds": {
+        "Fx": 0.9980048617429196,
+        "Fy": 0.9983911899860604
+      },
+      "force_r2_at_least_threshold": true,
+      "selectivity_vs_random_weights": {
+        "Fx": 0.025880618046908332,
+        "Fy": 0.02115005430701522,
+        "Fmag": 0.012315718956814714
+      },
+      "selective": false,
+      "inside_view_reports_force": false,
+      "random_weights_r2_mean_over_seeds": {
+        "Fx": 0.9721242436960112,
+        "Fy": 0.9772411356790451,
+        "Fmag": 0.9871759366972087
+      },
+      "selectivity_test_informative": false
+    }
+  }
+}
