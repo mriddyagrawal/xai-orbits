@@ -1,0 +1,53 @@
+{
+  "timed_steps": 300,
+  "full_steps": 20001,
+  "evaluations_per_full_run": 5,
+  "runs": [
+    {
+      "context": 2,
+      "device": "cpu",
+      "threads": 1,
+      "seconds_eval_once": 2.24,
+      "seconds_per_step": 0.03697,
+      "projected_seconds_one_model": 750.7
+    },
+    {
+      "context": 100,
+      "device": "cpu",
+      "threads": 1,
+      "seconds_eval_once": 29.63,
+      "seconds_per_step": 0.045,
+      "projected_seconds_one_model": 1048.2
+    },
+    {
+      "context": 2,
+      "device": "mps",
+      "threads": 1,
+      "seconds_eval_once": 5.07,
+      "seconds_per_step": 0.01305,
+      "projected_seconds_one_model": 286.3
+    },
+    {
+      "context": 100,
+      "device": "mps",
+      "threads": 1,
+      "seconds_eval_once": 27.59,
+      "seconds_per_step": 0.00469,
+      "projected_seconds_one_model": 231.9
+    }
+  ],
+  "projections": [
+    {
+      "device": "cpu",
+      "threads": 1,
+      "projected_hours_all_models_sequential": 1.499,
+      "models": "2 contexts x 3 seeds"
+    },
+    {
+      "device": "mps",
+      "threads": 1,
+      "projected_hours_all_models_sequential": 0.432,
+      "models": "2 contexts x 3 seeds"
+    }
+  ]
+}
