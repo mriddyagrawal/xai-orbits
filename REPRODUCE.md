@@ -146,7 +146,24 @@ sh scripts/run_exploratory2.sh
 
 Writes `results/exploratory2/`.
 
-## 12. Grade everything, update the manifest, draw the figures
+## 12. Round three: orbits twice the size, 200 snapshots (about 1.5 hours)
+
+Registered in `PREREGISTRATION_ROUND3.md` before any of its models was trained.
+The stages, in order:
+
+```bash
+.venv/bin/python scripts/design_scan.py   # true orbits only: why twice the size
+sh scripts/run_round3.sh data             # data sets and resolved-radius cutoffs (true orbits only)
+sh scripts/run_round3.sh train            # three models, 60,001 steps each, CPU, in parallel (about 40 min)
+sh scripts/run_round3.sh check            # the go rule: truth-control search and its grade
+sh scripts/run_round3.sh run              # only if the go rule is met: readout, probes, searches, grades
+```
+
+`data` writes `data/big_*` and `results/round3/{data_summary.json,true_orbits/}`.
+`check` writes `results/round3/check/`. `run` writes
+`results/round3/{readout,probes,symreg}/` and `results/round3/tables.md`.
+
+## 13. Grade everything, update the manifest, draw the figures
 
 ```bash
 .venv/bin/python scripts/grade_symreg.py

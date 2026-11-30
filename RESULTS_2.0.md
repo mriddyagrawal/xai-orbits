@@ -6,10 +6,11 @@ adds three things that file does not have: where each model-and-method pairing
 sits on the paper's Table 2, a plain statement of what is solid, weak and
 lost, and what the results mean for citing Liu et al. as an example.
 
-`RESULTS.md` remains the full record. Every number here comes from the files
-in `results/`. Nothing was rerun or re-graded for this version.
+`RESULTS.md` remains the full record up to the [X2] run. Every number here
+comes from the files in `results/`. Round three [R3] was added later the same
+day and is reported in this file only.
 
-**Three kinds of evidence, labelled throughout.**
+**Five kinds of evidence, labelled throughout.**
 
 | Label | What it is | Weight |
 |---|---|---|
@@ -17,6 +18,7 @@ in `results/`. Nothing was rerun or re-graded for this version.
 | **[X]** | Exploratory: three 2-step models trained without input noise, added after round one's results were known. | Suggestive only |
 | **[P]** | Round-two pilot: a second test was pre-registered ([`PREREGISTRATION_ROUND2.md`](PREREGISTRATION_ROUND2.md)), piloted on the exploratory models, and dropped under its own go rule. No round-two model was trained. | Suggestive only |
 | **[X2]** | Second exploratory run, after everything above was known: the same noise-free models, with the search weighted by each model's own error variance (`PREREGISTRATION.md`, section 14). | Suggestive only |
+| **[R3]** | Round three: pre-registered before any of its models was trained ([`PREREGISTRATION_ROUND3.md`](PREREGISTRATION_ROUND3.md)). Orbits twice the size, 200 snapshots, 2-step models without input noise, seeds 7 to 9. | Confirmatory for those seeds; the design was chosen after seeing everything above |
 
 ## The result in one paragraph
 
@@ -29,9 +31,14 @@ trained one. Symbolic regression on what the models predict returns no
 inverse-square law either, and a control shows that this is the fault of the
 measurement, not necessarily of the models. When the training noise is
 removed, the 2-step model does follow the law (R² 0.99), and the search still
-does not return it. So the experiment did not demonstrate discovery. It
-located where discovery fails, at the explanation stage and at a stage the
-two-stage framework does not name: the measurement both grades depend on.
+does not return it. A third, registered round made every orbit twice the size
+so that the finite-difference error would go away. It did go away from the
+instrument, all three new models followed the law, and the outcome was still
+"Learned but hidden": one seed's search returned the inverse-square law and
+could not be shown to be the model's, and two returned other formulas. So the
+experiment did not demonstrate discovery. It located where discovery fails, at
+the explanation stage and at a stage the two-stage framework does not name:
+the measurement both grades depend on.
 
 ## 5.1 Setup
 
@@ -376,6 +383,135 @@ All 24 searches finished in 12 minutes; the 45-minute limit cut nothing.
 Files: `results/exploratory2/` (formulas, verdicts, the weights per bin, and
 the loss diagnostic).
 
+### Larger orbits remove the finite-difference error, and the law stays hidden [R3]
+
+Registered before any of its models was trained. The idea was Mridul's: make
+every orbit larger, so that the same snapshot spacing samples it more finely
+and the finite-difference error goes away at its source, instead of being
+worked around with a radius cutoff.
+
+**What changed.** Semi-major axis 1 to 4 (upstream: 0.5 to 2) and 200
+snapshots per orbit at the same spacing (Δt = 40/199), so each orbit is
+followed for twice as long. The models are 2-step, trained without input
+noise for 60,001 steps (three times as many), seeds 7, 8, 9. The search and
+the grading rules are round two's, unchanged. There is no 100-step model in
+this round.
+
+**What was known beforehand.** A scan of true orbits
+(`results/round3/design_scan.csv`) showed both sides of the trade. With
+spacing Δt the finite-difference error scales as Δt²/r³ and the acceleration
+signal in the positions as Δt²/r². Doubling the orbits takes the share of rows
+whose a_FD is within 5% of Newton's law from 94.2% to 99.2%, and it tightens
+the position error a model may have by about 12 times. Twice the size was
+chosen as the largest size at which that precision looked reachable.
+
+**The instrument is fixed.** On the new data the truth control returns
+a = (−x / (r³ + 0.0022), −y / (r³ + 0.0014)): Faithful (R² 0.999) and Correct
+(exponent 1.998), with all three search seeds Correct. Newton's law matches
+a_FD at 0.999 on the resolved rows (0.995 before). The resolved-radius cutoff
+now removes 0.7% of the rows (3.0% before) and 11% of the radius-balanced
+grading sample (19% before). This was the registered go rule, and it was met.
+
+**The models learned.** Clean test MSE 2.5e-6, 4.3e-6, 7.0e-6. R² of â against
+a_FD on the full grading sample: **0.995, 0.992, 0.994**. All three pass the
+0.99 bar, so R3-H0 holds.
+
+**The formulas, in range** (Faithful and Correct are graded on the resolved
+rows, r ≥ 0.62):
+
+| Subject | Learned | Faithful (R² against â) | Direction | Exponent p | Strength k | Correct | Outcome |
+|---|---|---|---:|---:|---:|---|---|
+| truth control | n/a | yes (0.999) | 1.000 | 1.998 | 0.998 | yes | Discovery works |
+| seed 7 | yes (0.995) | no (0.972) | 0.971 | 1.705 | 0.907 | no | Learned but hidden |
+| seed 8 | yes (0.992) | no (0.984) | 1.000 | 2.000 | 0.961 | yes | Explanation unfaithful (right law, not shown to be the model's) |
+| seed 9 | yes (0.994) | no (0.910) | 0.554 | 2.402 | 0.840 | no | Learned but hidden |
+| untrained, seed 7 | no | yes (0.999) | 0.982 | −0.97 | 25.2 | no | Never learned |
+
+By the 2-of-3 rule the outcome is **Learned but hidden**. R3-H2 (Discovery
+works) is not supported.
+
+- **Seed 8 returned the law.** Its formula is (−0.934·x/r³, −0.989·y/r³), an
+  exact inverse-square form in both components with the strength 4% low. This
+  is the first time in the experiment that a search on a trained model's
+  predictions returned the law in both components. It fails only the
+  faithfulness bar, 0.984 against 0.99.
+- **Seeds 7 and 9 returned other formulas.** Seed 7 got softened rational
+  forms with small linear terms. Seed 9 got
+  a_x = 0.010·x − 1.002·x / (x² + 0.976·y²)², with a different form for a_y.
+  Beyond r ≈ 3.5 its small linear terms outweigh its attractive term and the
+  formula points away from the sun, which is why its direction score is 0.55.
+
+**Why it stayed hidden: the two errors traded places.** Figure 6 shows it. At
+a given radius nothing changed: the finite-difference gap is the same function
+of r for both orbit sizes, and so is the readout's signal-to-noise. What
+changed is where the rows are. Ninety percent of them moved from radii 0.53
+to 2.58 out to radii 1.09 to 5.30. That is away from where the finite
+difference is wrong, and into the region where a model's position error is as
+large as gravity:
+
+| | Upstream orbits [X] | Round three [R3] |
+|---|---:|---:|
+| Rows (t ≥ 20) where a_FD is not within 5% of Newton's law | 6.1% | 0.7% |
+| Rows in radius bins where the readout's median signal-to-noise is below 3 | 6.5% | 58% |
+| Signal-to-noise in the outermost bin | 1.3 | 0.4 |
+
+Three numbers say what this did to the test:
+
+- **The models match the world less well where the formulas are graded.**
+  "Learned" is scored on the full grading sample, which the inner radii
+  dominate. On the resolved rows the same models match a_FD at 0.993, 0.986
+  and 0.984.
+- **For two seeds the law itself would have failed the faithfulness bar.**
+  Newton's law scores 0.992, 0.987 and 0.981 against the three models on the
+  resolved rows. Whatever the search returned for seeds 8 and 9, "Discovery
+  works" was out of reach. For seed 7 the law would have passed, and the
+  search did not return it.
+- **The noise alone is enough to hide the law.** The noisy-truth controls are
+  perfect Newtonian predictors with each model's position error added. None
+  of their formulas is Correct (exponents 2.09, 2.09, 2.13; direction 0.995,
+  0.995, 0.993). By the registered rule the failures of seeds 7 and 9 are
+  attributed to readout noise and say nothing about the models.
+
+One exploratory detail fits the same reading. The share of each model's
+readout error that is a systematic term in position or in the last step is
+11% for seed 7, 0.6% for seed 8 and 23% for seed 9. Seed 9's is a bias of
+0.08% of the position. In acceleration units that is a term of about 0.02·r,
+the same kind of term as the 0.010·x in its formula. The model with the least
+systematic error is the one whose search returned the law.
+
+**The inside view cannot be scored on these orbits.** Held-out probe R² for
+the trained models: F_x 0.998, F_y 0.998, |F| 0.9995, above the 0.99 bar. For
+untrained networks: 0.972, 0.977, 0.987. Training adds 0.03, 0.02 and 0.01
+against a threshold of 0.10, so the probe is not selective, and by the
+registered ceiling rule the test is uninformative: once an untrained network
+scores above 0.90 no model could pass it. The 1/r force that does not exist is
+decoded at 0.9999. On the larger orbits force is a smooth function of position
+that a random network's activations already carry (the untrained baseline on
+the upstream orbits was 0.80 to 0.87).
+
+**Out of range no model is Learned.** R² of â against a_FD: below −50,000 on
+the wider orbits, where the models do not extrapolate at all; 0.961 to 0.972
+on the tighter orbits; 0.848 to 0.911 on the more eccentric ones. Seed 8's
+in-range formula is Correct on all three sets (0.998, 0.995, 0.994 against
+a_FD) and not Faithful on any (−0.009, 0.989, 0.914): "Explanation unfaithful
+(describes the world, not the model)". That is the pattern R3-H3 predicted,
+in one seed of three. The formulas of seeds 7 and 9 fail both tests out of
+range, and seed 7's diverges.
+
+**Round-three hypotheses.**
+
+| | Hypothesis | Result |
+|---|---|---|
+| R3-H0 | The models are Learned in range | **Supported.** 0.995, 0.992, 0.994. |
+| R3-H2 | The outside view lands in Discovery works | **Not supported.** No seed. Two are Learned but hidden; one has the right law, not shown to be the model's. |
+| R3-H1 | The inside view reports force | **No, and the test is uninformative.** Force R² is 0.998, but untrained networks score 0.97 to 0.99. |
+| R3-H3 | On the wider orbits the in-range formula is Correct but not Faithful | **Not supported by the 2-of-3 rule.** The pattern appears for seed 8 only, and no formula was Faithful in range. |
+| R3-H4 | Untrained formula not Correct; truth control Faithful and Correct | **Supported.** |
+
+Nothing in the registered protocol was changed after the check, and no
+threshold was moved. Files: `results/round3/` (`tables.md` has every table),
+`figures/fig6_round3_larger_orbits.png`.
+
 ## 5.5 What it means for the four outcomes
 
 ### Where the four pairings sit on Table 2
@@ -390,7 +526,14 @@ report a correct law. In range, by the registered thresholds [R1]:
 | 100-step × probes | no (0.97) | no for force (F_x 0.82) | Never learned |
 | 100-step × symbolic regression | no (0.97) | no (exponents 2.04, 1.28, 1.03) | Never learned |
 
-Two of these sit near a border, and the paper should say so:
+Round three adds two registered pairings on the larger orbits [R3]:
+
+| Pairing | Model learned? | Explanation reports a correct law? | Cell |
+|---|---|---|---|
+| 2-step, no input noise × symbolic regression | yes (0.995, 0.992, 0.994) | no for 2 of 3 seeds; yes for seed 8, but not shown faithful | Learned but hidden |
+| 2-step, no input noise × probes | yes | not scorable: force at 0.998, untrained networks at 0.97 to 0.99 | none (test uninformative) |
+
+Two of the round-one pairings sit near a border, and the paper should say so:
 
 - **2-step × probes becomes "Explanation unfaithful" if scored the paper's
   way.** In-sample the probe reports force at 0.999, for a model whose
@@ -405,13 +548,14 @@ Two of these sit near a border, and the paper should say so:
 
 | Cell | What we expected there | What landed there | Evidence |
 |---|---|---|---|
-| Discovery works | 2-step × symbolic regression | only the truth control (true orbits) | [R1] on ood_wide; [P] on all sets |
-| Learned but hidden | 100-step × probes | the noise-free 2-step models × symbolic regression, three seeds, three weightings of the search | [X], [P], [X2] |
-| Explanation unfaithful | in-range formula used out of range | noise-free seed 1 on ood_wide (0.996 against the world, 0.001 against the model); 2-step × probes under the paper's protocol | [X]; [R1] |
-| Never learned | untrained controls | the untrained controls and all four main pairings | [R1] |
+| Discovery works | 2-step × symbolic regression | only the truth control (true orbits) | [R1] on ood_wide; [P] and [R3] on all sets |
+| Learned but hidden | 100-step × probes | the 2-step models without input noise × symbolic regression: three exploratory seeds under three weightings of the search, then two of three registered seeds on larger orbits | [X], [P], [X2]; **[R3]** |
+| Explanation unfaithful | in-range formula used out of range | seed 8 of round three on all three out-of-range sets, and in range in the weaker sense (right law, not shown to be the model's); noise-free seed 1 on ood_wide; 2-step × probes under the paper's protocol | **[R3]**, one seed; [X]; [R1] |
+| Never learned | untrained controls | the untrained controls and all four main pairings | [R1], [R3] |
 
-The picture the design aimed for did appear, but in the controls and the
-exploratory model, not in the paper's own models.
+The picture the design aimed for did appear, but in the controls and in the
+models trained without input noise, not in the paper's own models. With round
+three, "Learned but hidden" no longer rests on exploratory runs alone.
 
 ### A stage the framework does not name
 
@@ -437,7 +581,14 @@ exactly, with this much position error, would land in the same cell.
 - A model can follow the law at R² 0.99 while the search returns something
   else. [X], [P], [X2]: three seeds, three weightings. Under one weighting the
   loss prefers another formula; under another the loss prefers the law and
-  the search misses it.
+  the search misses it. [R3]: the same on registered seeds, with larger
+  orbits.
+- The finite-difference error and the readout noise are one trade-off. Larger
+  orbits repaired the instrument (the truth control is clean) and moved the
+  data to where a model's own error is as large as gravity. [R3]
+- On the larger orbits the probe cannot tell a trained model from an untrained
+  one: force is decoded at 0.998 from one and 0.97 to 0.99 from the other.
+  [R3]
 - Each null comes with a control that says why.
 
 **Weak. These need their caveats.**
@@ -448,11 +599,17 @@ exactly, with this much position error, would land in the same cell.
 - Library B, the noisy-truth controls for seeds 2 and 3, and most
   out-of-range refits were cut for time. The 100-step context was never
   trained without noise.
-- Round two was dropped at its pilot, so there is no second confirmatory
-  result.
+- Round two was dropped at its pilot. Round three is the second confirmatory
+  result, but its design was chosen after seeing everything before it, and it
+  tests one context on three seeds.
+- Seed 8 of round three is one seed. Its formula is the law, and the reason it
+  is not "Discovery works" is a faithfulness score of 0.984 against a bar of
+  0.99 that the law itself (0.987) could not have met for that model.
+- The models of round three are further from the upstream recipe than any
+  before: no input noise, three times the steps, larger and longer orbits.
 
 **Lost.**
-- No trained model in "Discovery works".
+- No trained model in "Discovery works", in any round.
 - The predicted disagreement between the inside and outside views of the
   100-step model.
 - A reproduction of Liu et al.'s force result under held-out scoring.
@@ -490,13 +647,18 @@ exactly, with this much position error, would land in the same cell.
 - Raw R² is dominated by small radii, for the probes' force targets and for
   the faithfulness test alike.
 - Symbolic regression is a stochastic search; verdicts use the best of three.
+- "Learned" and "Faithful" are scored on different rows (all radii, and the
+  resolved radii). In round three a model can pass the first at 0.992 and
+  match the world at 0.986 on the second, which caps how faithful any correct
+  formula can be.
 - The weighted loss was adopted after seeing PySR's default fail on synthetic
   data, before any orbit existed.
 
 ## Deviations, in brief
 
-Recorded with dates and reasons in `PREREGISTRATION.md` (sections 10 to 13)
-and `PREREGISTRATION_ROUND2.md` (section 12):
+Recorded with dates and reasons in `PREREGISTRATION.md` (sections 10 to 14),
+`PREREGISTRATION_ROUND2.md` (section 12) and `PREREGISTRATION_ROUND3.md`
+(sections 12 and 13):
 
 1. Time step 20/99, last-token probes and the weighted search protocol were
    settled before round one's pre-registration.
@@ -513,6 +675,10 @@ and `PREREGISTRATION_ROUND2.md` (section 12):
    section 14).
 7. One search crashed the Julia backend; the affected searches were rerun in
    separate processes. Searches are deterministic.
+8. Round three was pre-registered and run as written
+   (`PREREGISTRATION_ROUND3.md`); its go rule, a check of the truth control,
+   was met and logged before any model was read out. It has no deviations.
+   Unlike round two, no model enters its go rule.
 
 ## Files
 
@@ -522,5 +688,6 @@ and `PREREGISTRATION_ROUND2.md` (section 12):
 | `results/tables.md` | all round-one and exploratory tables |
 | `results/round2/pilot/tables.md` | the round-two pilot tables |
 | `results/exploratory2/` | the [X2] run: formulas, verdicts, weights per bin, loss diagnostic |
-| `figures/` | figures 1 to 5 |
+| `results/round3/` | round three [R3]: design scan, true-orbit cutoffs, the check, readout, probes, formulas, verdicts, `tables.md` |
+| `figures/` | figures 1 to 6 (figure 6 is round three) |
 | [`REPRODUCE.md`](REPRODUCE.md) | the commands, in order |

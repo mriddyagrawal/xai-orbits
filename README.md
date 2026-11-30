@@ -29,7 +29,9 @@ Hypotheses and pass/fail thresholds are fixed in
 write-up to read first is [`RESULTS_2.0.md`](RESULTS_2.0.md);
 [`RESULTS.md`](RESULTS.md) is the full record behind it. A second test was
 pre-registered in [`PREREGISTRATION_ROUND2.md`](PREREGISTRATION_ROUND2.md),
-piloted, and dropped under its own go rule.
+piloted, and dropped under its own go rule. A third,
+[`PREREGISTRATION_ROUND3.md`](PREREGISTRATION_ROUND3.md), was run in full: the
+same question on orbits twice the size with 200 snapshots each.
 
 ## Layout
 
