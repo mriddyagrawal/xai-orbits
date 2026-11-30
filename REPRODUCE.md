@@ -122,7 +122,21 @@ These three models were trained on the GPU (MPS), unlike the six main models,
 because the CPU was busy. MPS training is not guaranteed to be bit-identical
 between runs.
 
-## 10. Grade everything, update the manifest, draw the figures
+## 10. Round-two pilot (about 10 minutes)
+
+Registered in `PREREGISTRATION_ROUND2.md`. The pilot did not meet the go rule,
+so round two itself (`scripts/run_round2.sh`) was not run.
+
+```bash
+.venv/bin/python scripts/run_symreg.py --dataset in_range_test --libraries A --workers 10 \
+  --subjects truth ctx2_seed1_nf ctx2_seed2_nf ctx2_seed3_nf \
+  --protocols weighted_resolved --results-dir results/round2/pilot/symreg
+.venv/bin/python scripts/grade_symreg.py --rules round2 --results-dir results/round2/pilot/symreg
+.venv/bin/python scripts/make_round2_tables.py --symreg results/round2/pilot/symreg --pilot \
+  > results/round2/pilot/tables.md
+```
+
+## 11. Grade everything, update the manifest, draw the figures
 
 ```bash
 .venv/bin/python scripts/grade_symreg.py

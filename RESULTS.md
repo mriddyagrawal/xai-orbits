@@ -7,6 +7,15 @@ text relies on. Thresholds and definitions are in
 10), amendments (section 11) and the log of the reproduction check
 (section 12).
 
+**How this document is organised.**
+- **Round one (sections 5.1 to 5.5) is the main pre-registered result.**
+- **An exploratory run** added after round one's results (2-step models trained
+  without input noise) follows it and is labelled exploratory throughout.
+- **Round two** was pre-registered as a second test
+  ([`PREREGISTRATION_ROUND2.md`](PREREGISTRATION_ROUND2.md)), piloted, and
+  **dropped under its own go / no-go rule**. Its pilot is reported in full in
+  the section "Round two". No round-two model was trained.
+
 ## Summary
 
 1. **The models are the paper's models, and the paper's probe result reproduces
@@ -45,6 +54,13 @@ text relies on. Thresholds and definitions are in
    exponent window by 0.002 to 0.003. Out of range one of them shows H3's
    pattern cleanly: the formula still describes the world (0.996) and no
    longer describes the model (0.001).
+10. **Round two was registered, piloted and dropped.** It would have tested
+    fresh noise-free models with the search fitted, and faithfulness graded,
+    only on radii the time step resolves. Its pilot showed the instrument
+    working perfectly on the true orbits (Newton's law recovered to 0.1%,
+    Faithful and Correct) and the three exploratory models still landing in
+    "Learned but hidden" (exponents 1.83, 1.85, 2.09). The registered go rule
+    was not met, so round two was not run.
 
 ## 5.1 Setup
 
@@ -712,6 +728,83 @@ in every seed (0.996 to 1.000). So a model that is Newtonian in behavior gives
 a somewhat better force probe, and the probe is still not selective for the
 inverse-square law.
 
+## Round two: registered, piloted, dropped
+
+**Status.** A second pre-registered test,
+[`PREREGISTRATION_ROUND2.md`](PREREGISTRATION_ROUND2.md), committed before its
+pilot. After the pilot the only options were to run it as written or to drop
+it. The registered go rule was not met and it was dropped. Seeds 4, 5 and 6
+were never used and no round-two model exists. What follows is the pilot,
+which ran on the truth control and on the three *exploratory* noise-free
+models; those models stay exploratory here too.
+
+**What round two would have changed.** Three things, each aimed at a
+measurement problem round one exposed: models trained without input noise;
+the search fitted only on radii where the time step resolves the law; and
+faithfulness graded on those radii as well. "Learned" stayed on the full
+grading sample. Thresholds were unchanged. The cutoffs were fixed in advance
+from the true orbits alone (r ≥ 0.456 in range, 0.572 on ood_wide, 0.409 on
+ood_tight, 0.607 on ood_ecc). It also added a probe selectivity rule (trained
+minus randomized-weights R² ≥ 0.10 for F_x, F_y and |F|) and a noisy-truth
+control for every model; neither was reached.
+
+**Go rule.** Go only if (1) the truth-control formula is Faithful and Correct
+under the round-two rules, and (2) at least one of the three exploratory
+models lands in Discovery works.
+
+**Pilot result.** Search fitted on resolved radii, in range:
+
+| Subject | a_x | a_y |
+|---|---|---|
+| truth control | −0.9992·x / r³ | −y / (r³ + 0.0012) |
+| no input noise, seed 1 | x·(0.062 − 0.853 / (r² − 0.147)) | (a two-term rational form) |
+| no input noise, seed 2 | (a rational form with a small y term) | −0.030·x − 1.007·y / r³ − 4.5e-6·y⁹ |
+| no input noise, seed 3 | −1.508·x / (r² + 0.2125)² − 0.039·y | (a longer form) |
+
+| Subject | Learned (all rows) | R²(formula, â), resolved rows | Faithful | Cosine | p | k (ref 0.999) | Correct | Outcome |
+|---|---|---:|---|---:|---:|---:|---|---|
+| truth control | yes | 0.995 | **yes** | 1.000 | 1.998 | 0.998 | **yes** | **Discovery works** |
+| no input noise, seed 1 | yes (0.999) | 0.982 | no | 0.998 | 1.834 | 1.040 | no | Learned but hidden |
+| no input noise, seed 2 | yes (0.998) | 0.992 | yes | 0.986 | 1.846 | 1.045 | no | Learned but hidden |
+| no input noise, seed 3 | yes (0.993) | 0.983 | no | 0.960 | 2.086 | 0.952 | no | Learned but hidden |
+
+Condition 1 is met. Condition 2 is not: no exploratory model lands in
+Discovery works. **Round two was therefore dropped.**
+
+**What the pilot shows.**
+
+- **The instrument is fixed on perfect data.** Fitted only where the time step
+  resolves the law, the search returns Newton's law itself, with no softening
+  term, in all three search seeds (exponents 2.000, 1.998, 2.000). It is
+  Faithful and Correct in range, and the same formula is Faithful and Correct
+  on all three out-of-range sets (R² 0.994 to 0.999 against the true orbits on
+  their resolved rows). Every ceiling is informative on every set. Under these
+  rules, "Discovery works" is reachable.
+- **The models' formulas moved away from Newton, not toward it.** With the
+  all-radii fit the exploratory seeds 1 and 2 gave exponents 1.947 and 1.948.
+  With the resolved-radii fit they give 1.834 and 1.846. The small radii that
+  were removed are where these models' signal-to-noise is highest (25 to 75).
+  What remains includes the outer bins, where it falls to between 1 and 5.
+- **The law is in the behavior and the search does not return it.** Newton's
+  law itself, graded as a formula, scores R² 0.992, 0.991 and 0.987 against
+  these three models on the resolved rows. For seeds 1 and 2 that is above the
+  0.99 bar, so Newton's law would have been both Faithful and Correct had the
+  search returned it. The search prefers other formulas because its
+  relative-error loss gives the outer radius bins equal weight, and there the
+  models carry a small systematic bias (terms like 0.06·x, a position bias of
+  about 0.25%) that is as large as gravity. On the search's own loss the
+  chosen formulas beat Newton's law by a little (relative R² 0.936 against
+  0.934 for seed 1, 0.973 against 0.938 for seed 2).
+- **So "Learned but hidden" is the accurate label, and the pilot says why.**
+  The model follows the law to R² 0.99; the explanation method reports a
+  different formula because of how it weighs error across radii. That is a
+  property of the explanation method, which is the paper's second stage.
+
+**What this does not show.** It is a pilot on three exploratory seeds, with
+one search protocol. It does not show that no explanation method would
+recover the law from these models, and it says nothing about the 100-step
+context without noise, which was never trained.
+
 ## Hypotheses
 
 | | Hypothesis | Result |
@@ -773,7 +866,9 @@ to 12. In short:
 8. **One exploratory addition after results** (section 13): 2-step models
    trained without input noise. It is reported separately and changes no
    pre-registered verdict.
-9. **One search crashed the backend** (Julia, "Illegal instruction") during the
+9. **Round two** has its own pre-registration and was dropped under its go
+   rule after the pilot (`PREREGISTRATION_ROUND2.md`, section 12).
+10. **One search crashed the backend** (Julia, "Illegal instruction") during the
    control searches and took the queued searches with it. The runner was
    changed to give every search its own process and the missing searches were
    rerun; all 32 control searches then completed. Searches are deterministic,
@@ -792,7 +887,10 @@ protocols:
    swap of section 10, item 5, was not triggered: the truth-control formula
    passed on the resolved range.)
 4. exploratory, after results: the three 2-step models trained without input
-   noise, in range.
+   noise, in range;
+5. round-two pilot: the truth control and the same three exploratory models,
+   in range, with the search fitted on resolved radii only
+   (`--protocols weighted_resolved`).
 
 The script `scripts/run_all_symreg.sh` runs items 1 to 3 as first planned
 (refits on all three out-of-range sets); the refits on ood_tight and ood_ecc
@@ -815,5 +913,6 @@ processes.
 | `results/symreg/*.csv` | formulas, grades, ceilings, verdicts |
 | `results/pysr_synthetic/` | the synthetic benchmark of the search tool |
 | `results/noise_free/` | readout and probes of the exploratory 2-step models trained without input noise |
+| `results/round2/pilot/` | the round-two pilot: formulas, grades, verdicts and tables |
 | `figures/` | figures 1 to 5 |
 | `MANIFEST.md` | SHA-256 of the data, checkpoints and readout tables |
