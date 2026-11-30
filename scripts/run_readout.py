@@ -65,10 +65,12 @@ def main() -> None:
     parser.add_argument("--tag", default="",
                         help="suffix of a model variant, e.g. _nf for the models trained without input noise; "
                              "only trained models with that suffix are read out")
+    parser.add_argument("--include-random", action="store_true",
+                        help="with --tag, also read out the randomized-weights models of the same seeds")
     args = parser.parse_args()
 
-    kinds = (True,) if args.tag else (True, False)
-    subjects = [(T.model_id(c, s, trained) + args.tag, c, s, trained)
+    kinds = (True, False) if (not args.tag or args.include_random) else (True,)
+    subjects = [(T.model_id(c, s, trained) + (args.tag if trained else ""), c, s, trained)
                 for trained in kinds for c in args.contexts for s in args.seeds]
     accuracy, snr, quick, anatomy, resolved_rows, noise_rows, rows_summary = [], [], [], [], [], [], []
 

@@ -145,3 +145,29 @@ def test_reproduction_check_logic():
     assert probes.reproduction_check(frame(0.995, [0.5, 0.992, 0.1, 0.1]))["reproduction_passes"]
     assert not probes.reproduction_check(frame(0.98, [0.999] * 4))["reproduction_passes"]
     assert not probes.reproduction_check(frame(0.999, [0.98] * 4))["reproduction_passes"]
+
+
+def _selectivity_frame(trained, random):
+    rows = []
+    for kind, values in (("noise_free", trained), ("random", random)):
+        for seed in (4, 5, 6):
+            for t, v in zip(probes.NEWTON_TARGETS, values):
+                rows.append({"kind": kind, "context": 2, "seed": seed, "target": t, "r2_heldout": v})
+    return pd.DataFrame(rows)
+
+
+def test_selectivity_against_random_weights_rule():
+    sel = probes.random_weights_selectivity(_selectivity_frame((0.995, 0.993, 0.99), (0.82, 0.80, 0.87)))
+    by = sel.set_index("target")
+    assert by.loc["Fx", "selectivity"] == pytest.approx(0.175)
+    assert by["passes"].all() and by["in_rule"].all()
+
+    ok = probes.inside_view_verdict(_selectivity_frame((0.995, 0.993, 0.99), (0.82, 0.80, 0.87)))
+    assert ok["contexts"]["2"]["inside_view_reports_force"]
+    # high R^2 but an untrained network does nearly as well: not selective
+    flat = probes.inside_view_verdict(_selectivity_frame((0.995, 0.993, 0.99), (0.95, 0.80, 0.87)))
+    assert flat["contexts"]["2"]["force_r2_at_least_threshold"] and not flat["contexts"]["2"]["selective"]
+    assert not flat["contexts"]["2"]["inside_view_reports_force"]
+    # selective but below the 0.99 bar
+    low = probes.inside_view_verdict(_selectivity_frame((0.97, 0.97, 0.99), (0.82, 0.80, 0.87)))
+    assert low["contexts"]["2"]["selective"] and not low["contexts"]["2"]["inside_view_reports_force"]

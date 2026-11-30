@@ -27,7 +27,7 @@ from sklearn.linear_model import LinearRegression, RidgeCV
 from sklearn.metrics import r2_score
 
 from xai_orbits import readout
-from xai_orbits.grading import R2_THRESHOLD
+from xai_orbits.grading import R2_THRESHOLD, SELECTIVITY_THRESHOLD
 from xai_orbits.upstream import kcb, model_cv
 
 ALPHAS = np.logspace(-6, 3, 10)
@@ -265,3 +265,43 @@ def reproduction_check(best: pd.DataFrame, threshold: float = R2_THRESHOLD) -> d
         "pass_geometry_in_100_step_model": bool(pass_geometry),
         "reproduction_passes": bool(pass_force and pass_geometry),
     }
+
+
+# ---------------------------------------------------------------------------
+# Round two: selectivity against randomized weights (PREREGISTRATION_ROUND2.md, section 6)
+# ---------------------------------------------------------------------------
+
+def random_weights_selectivity(best: pd.DataFrame) -> pd.DataFrame:
+    """Trained minus randomized-weights held-out R^2, per context and target (means over seeds).
+
+    ``best`` holds primary-mode best-layer rows with columns kind, context,
+    seed, target, r2_heldout; kind is "random" for the untrained models.
+    """
+    best = best.assign(group=np.where(best["kind"] == "random", "random", "trained"))
+    mean = best.groupby(["context", "target", "group"])["r2_heldout"].mean().unstack("group")
+    out = mean.reset_index().rename(columns={"trained": "r2_trained", "random": "r2_random_weights"})
+    out["selectivity"] = out["r2_trained"] - out["r2_random_weights"]
+    out["in_rule"] = out["target"].isin(NEWTON_TARGETS)
+    out["passes"] = out["selectivity"] >= SELECTIVITY_THRESHOLD
+    return out
+
+
+def inside_view_verdict(best: pd.DataFrame, r2_threshold: float = R2_THRESHOLD,
+                        selectivity_threshold: float = SELECTIVITY_THRESHOLD) -> dict:
+    """Does the inside view report force? Needs R^2 >= 0.99 for F_x and F_y and a selective probe."""
+    sel = random_weights_selectivity(best)
+    out = {"r2_threshold": r2_threshold, "selectivity_threshold": selectivity_threshold, "contexts": {}}
+    for context, sub in sel.groupby("context"):
+        rows = sub.set_index("target")
+        force_r2 = {t: float(rows.loc[t, "r2_trained"]) for t in ("Fx", "Fy")}
+        selectivity = {t: float(rows.loc[t, "selectivity"]) for t in NEWTON_TARGETS}
+        high = all(v >= r2_threshold for v in force_r2.values())
+        selective = all(v >= selectivity_threshold for v in selectivity.values())
+        out["contexts"][str(int(context))] = {
+            "force_r2_mean_over_seeds": force_r2,
+            "force_r2_at_least_threshold": bool(high),
+            "selectivity_vs_random_weights": selectivity,
+            "selective": bool(selective),
+            "inside_view_reports_force": bool(high and selective),
+        }
+    return out

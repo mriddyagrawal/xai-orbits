@@ -142,3 +142,21 @@ def test_correctness_on_explicit_radii():
     res = grading.correctness(grading.NEWTON_FORMULA, p_ref=2.0, k_ref=1.0, radii=radii)
     assert res["correct"]
     assert res["grid_r_lo"] == pytest.approx(radii.min()) and res["grid_r_hi"] == pytest.approx(radii.max())
+
+
+@pytest.mark.needs_data
+@pytest.mark.parametrize("dataset", list(grading.RESOLVED_CUTOFFS))
+def test_registered_cutoffs_come_from_the_true_orbits_alone(dataset):
+    """Round two: the resolved range is r >= a fixed cutoff computed from true positions only."""
+    from xai_orbits import data, readout, symreg
+    from xai_orbits.constants import DATA_DIR
+    if not (DATA_DIR / dataset / "trajectories.npy").exists():
+        pytest.skip("data not generated")
+    traj, _ = data.load_test_set(dataset)
+    truth = readout.truth_table(traj)          # built from positions; no model involved
+    samples = symreg.build_samples(truth)
+    assert samples.resolved[np.argmax(samples.resolved):].all()      # one block up to the largest radius
+    cut = samples.edges[:-1][samples.resolved].min()
+    assert cut == pytest.approx(grading.RESOLVED_CUTOFFS[dataset], abs=1e-5)
+    r = truth["r"].to_numpy()[samples.grade]
+    assert np.array_equal(symreg.in_resolved_range(r, samples), r >= cut)

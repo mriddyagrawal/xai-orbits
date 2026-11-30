@@ -33,6 +33,17 @@ GRID_N_THETA = 72
 
 NEWTON = ("-x/(x**2 + y**2)**(3/2)", "-y/(x**2 + y**2)**(3/2)")
 
+# Round two (PREREGISTRATION_ROUND2.md, section 4): resolved-radius cutoffs, fixed
+# from the true orbits only. A row or grid radius is resolved if r >= cutoff.
+RESOLVED_CUTOFFS = {
+    "in_range_test": 0.456215,
+    "ood_wide": 0.572297,
+    "ood_tight": 0.408882,
+    "ood_ecc": 0.606770,
+}
+# Round two, section 6: trained minus randomized-weights probe R^2 for F_x, F_y, |F|.
+SELECTIVITY_THRESHOLD = 0.10
+
 
 # ---------------------------------------------------------------------------
 # Formulas

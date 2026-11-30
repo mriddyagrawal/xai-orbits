@@ -39,7 +39,7 @@ def probe_one(job: dict):
 
     torch.set_num_threads(1)
     context, seed, trained, pool = job["context"], job["seed"], job["trained"], job["pool"]
-    tag = job.get("tag", "")
+    tag = job.get("tag", "") if trained else ""
     subject = T.model_id(context, seed, trained) + tag
     model, _ = T.load_model(Path(job["checkpoint_dir"]) / f"{subject}.pt")
 
@@ -110,11 +110,14 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=RESULTS_DIR / "probes")
     parser.add_argument("--skip-upstream-pool", action="store_true")
     parser.add_argument("--tag", default="", help="model variant suffix, e.g. _nf; probes only those trained models")
+    parser.add_argument("--include-random", action="store_true",
+                        help="with --tag, also probe the randomized-weights models of the same seeds")
     args = parser.parse_args()
 
     base = {"data_dir": str(args.data_dir), "checkpoint_dir": str(args.checkpoint_dir)}
     jobs = [{**base, "context": c, "seed": s, "trained": trained, "pool": "in_range_test", "tag": args.tag}
-            for trained in ((True,) if args.tag else (True, False)) for c in args.contexts for s in args.seeds]
+            for trained in ((True, False) if (not args.tag or args.include_random) else (True,))
+            for c in args.contexts for s in args.seeds]
     if not args.skip_upstream_pool and not args.tag:
         jobs += [{**base, "context": c, "seed": s, "trained": True, "pool": "upstream_test_10k"}
                  for c in args.contexts if c >= NUM_POINTS for s in args.seeds]
@@ -130,6 +133,13 @@ def main() -> None:
     upstream = upstream_numbers(RESULTS_DIR / "training")
     upstream.to_csv(args.out / "upstream_in_training.csv", index=False)
 
+    primary_all = best[(best.pool == "in_range_test") & best.primary]
+    if (primary_all.kind == "random").any() and (primary_all.kind != "random").any():
+        sel = probes.random_weights_selectivity(primary_all)
+        sel.to_csv(args.out / "selectivity_vs_random_weights.csv", index=False)
+        inside = probes.inside_view_verdict(primary_all)
+        (args.out / "inside_view.json").write_text(json.dumps(inside, indent=2) + "\n")
+        print(sel.round(4).to_string(index=False))
     primary = best[(best.kind != "random") & (best.pool == "in_range_test") & best.primary]
     check = probes.reproduction_check(primary)
     check["per_seed"] = {
