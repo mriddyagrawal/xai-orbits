@@ -301,6 +301,21 @@ def inverse_error_variance_weights(table: pd.DataFrame, samples: Samples, rows: 
 COMPONENTS = ("ax", "ay")
 
 
+def kind_of(subject: str) -> str:
+    """What a subject is, from its name: a control, or which family of trained model."""
+    if subject == "truth":
+        return "truth"
+    if subject.startswith("noisy_"):
+        return "noisy_truth"
+    if "_rand" in subject:
+        return "random"
+    if subject.endswith("_nf"):
+        return "noise_free"   # trained without input noise on the upstream orbits
+    if subject.endswith("_r3"):
+        return "round3"       # round three: no input noise, larger orbits, 200 snapshots
+    return "trained"
+
+
 def subject_table_path(subject: str, dataset: str, data_dir: Path) -> Path:
     return Path(data_dir) / "readout" / f"{subject}__{dataset}.npz"
 

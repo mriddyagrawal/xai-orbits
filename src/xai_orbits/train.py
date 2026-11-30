@@ -41,7 +41,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from xai_orbits.constants import CHECKPOINT_DIR, DATA_DIR, NUM_POINTS, UPSTREAM_COMMIT
+from xai_orbits.constants import CHECKPOINT_DIR, DATA_DIR, UPSTREAM_COMMIT
 from xai_orbits.upstream import kcb, model_cv
 
 INIT_SEED_OFFSET = 10_000
@@ -134,7 +134,10 @@ def prepare_data(cfg: TrainConfig) -> dict:
     train_traj, test_traj = traj[: n // 2], traj[n // 2:]
     train_params, test_params = params[: n // 2], params[n // 2:]
 
-    if cfg.block_size < NUM_POINTS:
+    # Upstream compares the context with its module constant (100 snapshots). The
+    # same rule is applied to the snapshots actually loaded, so that a 200-snapshot
+    # set is windowed the same way.
+    if cfg.block_size < traj.shape[1]:
         train_in, train_tg = kcb.chop_trajectories_into_sequences(train_traj, cfg.block_size, seed=cfg.seed)
         test_in, test_tg = kcb.chop_trajectories_into_sequences(test_traj, cfg.block_size, seed=cfg.seed + 1)
     else:

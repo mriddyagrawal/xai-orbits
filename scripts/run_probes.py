@@ -26,15 +26,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from xai_orbits.constants import (CHECKPOINT_DIR, CONTEXTS, DATA_DIR, MODEL_SEEDS, NUM_POINTS, RESULTS_DIR,
-                                  UPSTREAM_COMMIT)
+from xai_orbits.constants import CHECKPOINT_DIR, CONTEXTS, DATA_DIR, MODEL_SEEDS, NUM_POINTS, RESULTS_DIR, UPSTREAM_COMMIT
+from xai_orbits.designs import DESIGNS
 
 
 def probe_one(job: dict):
     """Probe one model on one pool of orbits. Runs in its own process."""
     import torch
 
-    from xai_orbits import data, probes, readout, sampling
+    from xai_orbits import data, probes, readout, sampling, symreg
     from xai_orbits import train as T
 
     torch.set_num_threads(1)
@@ -43,18 +43,21 @@ def probe_one(job: dict):
     subject = T.model_id(context, seed, trained) + tag
     model, _ = T.load_model(Path(job["checkpoint_dir"]) / f"{subject}.pt")
 
-    if pool == "in_range_test":
+    num_points = job.get("num_points", NUM_POINTS)
+    if pool != "upstream_test_10k":  # the in-range test set of the design
         traj, params = data.load_test_set(pool, Path(job["data_dir"]))
-        masks = probes.t_masks(context, NUM_POINTS)
+        if traj.shape[1] != num_points:
+            raise ValueError(f"{pool} has {traj.shape[1]} snapshots, expected {num_points}")
+        masks = probes.t_masks(context, num_points)
         keep = None
     else:  # upstream's test split: second half of the training file, never trained on
         traj, params = data.load_train(Path(job["data_dir"]))
         traj, params = traj[10_000:], params.iloc[10_000:].reset_index(drop=True)
-        primary = probes.primary_mode(context, NUM_POINTS)
-        keep = probes.t_masks(context, NUM_POINTS)[primary]
+        primary = probes.primary_mode(context, num_points)
+        keep = probes.t_masks(context, num_points)[primary]
         masks = {primary: np.ones(int(keep.sum()), dtype=bool)}
 
-    t_index = readout.readout_t_index(context, NUM_POINTS)
+    t_index = readout.readout_t_index(context, num_points)
     if keep is not None:
         t_index = t_index[keep]
     acts = probes.collect_activations(model, traj, keep=keep)
@@ -68,11 +71,11 @@ def probe_one(job: dict):
         bl = probes.best_layer(tab)
         for frame in (tab, bl):
             frame.insert(0, "mode", mode)
-            frame.insert(0, "primary", mode == probes.primary_mode(context, NUM_POINTS))
+            frame.insert(0, "primary", mode == probes.primary_mode(context, num_points))
             frame.insert(0, "pool", pool)
             frame.insert(0, "seed", seed)
             frame.insert(0, "context", context)
-            frame.insert(0, "kind", ("noise_free" if tag == "_nf" else "trained") if trained else "random")
+            frame.insert(0, "kind", symreg.kind_of(subject))
             frame.insert(0, "subject", subject)
         per_site.append(tab)
         best.append(bl)
@@ -112,10 +115,15 @@ def main() -> None:
     parser.add_argument("--tag", default="", help="model variant suffix, e.g. _nf; probes only those trained models")
     parser.add_argument("--include-random", action="store_true",
                         help="with --tag, also probe the randomized-weights models of the same seeds")
+    parser.add_argument("--design", default="base", choices=list(DESIGNS),
+                        help="which in-range test set the probes are fitted and scored on")
     args = parser.parse_args()
+    design = DESIGNS[args.design]
+    in_range = design.in_range
 
-    base = {"data_dir": str(args.data_dir), "checkpoint_dir": str(args.checkpoint_dir)}
-    jobs = [{**base, "context": c, "seed": s, "trained": trained, "pool": "in_range_test", "tag": args.tag}
+    base = {"data_dir": str(args.data_dir), "checkpoint_dir": str(args.checkpoint_dir),
+            "num_points": design.num_points}
+    jobs = [{**base, "context": c, "seed": s, "trained": trained, "pool": in_range, "tag": args.tag}
             for trained in ((True, False) if (not args.tag or args.include_random) else (True,))
             for c in args.contexts for s in args.seeds]
     if not args.skip_upstream_pool and not args.tag:
@@ -133,14 +141,14 @@ def main() -> None:
     upstream = upstream_numbers(RESULTS_DIR / "training")
     upstream.to_csv(args.out / "upstream_in_training.csv", index=False)
 
-    primary_all = best[(best.pool == "in_range_test") & best.primary]
+    primary_all = best[(best.pool == in_range) & best.primary]
     if (primary_all.kind == "random").any() and (primary_all.kind != "random").any():
         sel = probes.random_weights_selectivity(primary_all)
         sel.to_csv(args.out / "selectivity_vs_random_weights.csv", index=False)
         inside = probes.inside_view_verdict(primary_all)
         (args.out / "inside_view.json").write_text(json.dumps(inside, indent=2) + "\n")
         print(sel.round(4).to_string(index=False))
-    primary = best[(best.kind != "random") & (best.pool == "in_range_test") & best.primary]
+    primary = best[(best.kind != "random") & (best.pool == in_range) & best.primary]
     check = probes.reproduction_check(primary)
     check["per_seed"] = {
         f"ctx{c}": {t: [float(v) for v in primary[(primary.context == c) & (primary.target == t)]
@@ -150,6 +158,7 @@ def main() -> None:
     }
     (args.out / "reproduction_check.json").write_text(json.dumps(check, indent=2) + "\n")
     (args.out / "config.json").write_text(json.dumps({
+        "design": design.name, "in_range_pool": in_range,
         "probe": "RidgeCV on standardized activations, alpha per target",
         "alphas": [float(a) for a in probes.ALPHAS],
         "pools": {"in_range_test": "1,000 fresh orbits, 700 fit / 300 held out, split by orbit",

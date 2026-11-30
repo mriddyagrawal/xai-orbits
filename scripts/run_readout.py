@@ -32,8 +32,8 @@ import pandas as pd
 
 from xai_orbits import data, grading, readout, sampling, symreg
 from xai_orbits import train as T
-from xai_orbits.constants import (CHECKPOINT_DIR, CONTEXTS, DATA_DIR, DT, MODEL_SEEDS, RESULTS_DIR,
-                                  UPSTREAM_COMMIT)
+from xai_orbits.constants import CHECKPOINT_DIR, CONTEXTS, DATA_DIR, MODEL_SEEDS, RESULTS_DIR, UPSTREAM_COMMIT
+from xai_orbits.designs import DESIGNS
 
 NOISE_SEED_BASE = 5000
 
@@ -57,7 +57,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--contexts", type=int, nargs="+", default=list(CONTEXTS))
     parser.add_argument("--seeds", type=int, nargs="+", default=list(MODEL_SEEDS))
-    parser.add_argument("--sets", nargs="+", default=list(data.TEST_SETS))
+    parser.add_argument("--design", default="base", choices=list(DESIGNS),
+                        help="base: upstream orbits, 100 snapshots. big: round three, orbits twice the size, "
+                             "200 snapshots")
+    parser.add_argument("--sets", nargs="+", default=None, help="default: every test set of the design")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     parser.add_argument("--checkpoint-dir", type=Path, default=CHECKPOINT_DIR)
     parser.add_argument("--out", type=Path, default=RESULTS_DIR / "readout")
@@ -68,6 +71,10 @@ def main() -> None:
     parser.add_argument("--include-random", action="store_true",
                         help="with --tag, also read out the randomized-weights models of the same seeds")
     args = parser.parse_args()
+    design = DESIGNS[args.design]
+    dt = design.dt
+    if args.sets is None:
+        args.sets = list(design.sets)
 
     kinds = (True, False) if (not args.tag or args.include_random) else (True,)
     subjects = [(T.model_id(c, s, trained) + (args.tag if trained else ""), c, s, trained)
@@ -92,11 +99,13 @@ def main() -> None:
             snr.append(tab)
         if kind != "truth":
             anatomy.append({"subject": subject, "kind": kind, "dataset": dataset, "rows": "grade",
-                            **readout.error_anatomy(table.iloc[sel["grade"]])})
+                            **readout.error_anatomy(table.iloc[sel["grade"]], dt)})
 
     for dataset in args.sets:
         traj, _ = data.load_test_set(dataset, args.data_dir)
-        truth = readout.truth_table(traj)
+        if abs(data.set_dt(dataset, args.data_dir) - dt) > 1e-12 or traj.shape[1] != design.num_points:
+            raise SystemExit(f"{dataset} was not generated for the '{design.name}' design")
+        truth = readout.truth_table(traj, dt)
         readout.save_table(truth, symreg.subject_table_path("truth", dataset, args.data_dir))
         samples = symreg.build_samples(truth)
         edges_all = symreg.build_samples(truth, t_min=1).edges
@@ -135,14 +144,14 @@ def main() -> None:
                 print(f"[skip] {subject}: no checkpoint at {ckpt}")
                 continue
             model, _ = T.load_model(ckpt, args.device)
-            table = readout.readout_table(model, traj)
+            table = readout.readout_table(model, traj, dt)
             readout.save_table(table, symreg.subject_table_path(subject, dataset, args.data_dir))
-            kind = ("noise_free" if args.tag == "_nf" else "trained") if trained else "random"
+            kind = symreg.kind_of(subject)
             summarize(subject, kind, dataset, table, sel, samples.edges, edges_all)
 
             if trained:
                 noisy, sigma = readout.noisy_truth_table(
-                    traj, table, samples.edges, seed=NOISE_SEED_BASE + 10 * context + seed)
+                    traj, table, samples.edges, seed=NOISE_SEED_BASE + 10 * context + seed, dt=dt)
                 name = f"noisy_{subject}"
                 readout.save_table(noisy, symreg.subject_table_path(name, dataset, args.data_dir))
                 summarize(name, "noisy_truth", dataset, noisy, sel, samples.edges, edges_all)
@@ -162,7 +171,7 @@ def main() -> None:
     if noise_rows:
         pd.concat(noise_rows, ignore_index=True).to_csv(args.out / "noise_levels.csv", index=False)
     (args.out / "config.json").write_text(json.dumps({
-        "dt": DT, "contexts": args.contexts, "seeds": args.seeds, "sets": args.sets,
+        "design": design.name, "dt": dt, "contexts": args.contexts, "seeds": args.seeds, "sets": args.sets,
         "t_min_primary": sampling.T_MIN_PRIMARY, "split_seed": sampling.SPLIT_SEED,
         "sample_seed": sampling.SAMPLE_SEED, "n_radius_bins": sampling.N_RADIUS_BINS,
         "per_bin": sampling.PER_BIN, "resolved_gap": grading.RESOLVED_GAP,

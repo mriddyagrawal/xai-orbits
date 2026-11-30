@@ -40,8 +40,12 @@ import pandas as pd
 
 from xai_orbits import data, grading, readout, symreg
 from xai_orbits.constants import DATA_DIR, RESULTS_DIR
+from xai_orbits.designs import DESIGNS
 
+# Set from --design in main(): the in-range set, the out-of-range sets and the in-range grid radii.
 IN_RANGE = "in_range_test"
+OOD_SETS = data.OOD_SETS
+GRID_R_RANGE = grading.GRID_R_RANGE
 
 
 def simplify_job(text: str) -> str:
@@ -55,14 +59,7 @@ def load_runs(results_dir: Path) -> list[dict]:
     return runs
 
 
-def kind_of(subject: str) -> str:
-    if subject == "truth":
-        return "truth"
-    if subject.startswith("noisy_"):
-        return "noisy_truth"
-    if subject.endswith("_nf"):
-        return "noise_free"  # exploratory variant trained without input noise
-    return "random" if "_rand" in subject else "trained"
+kind_of = symreg.kind_of
 
 
 def row_sets(table: pd.DataFrame, samples: symreg.Samples) -> dict[str, tuple[np.ndarray, np.ndarray]]:
@@ -80,7 +77,7 @@ def row_sets(table: pd.DataFrame, samples: symreg.Samples) -> dict[str, tuple[np
 def grids(dataset: str, truth: pd.DataFrame, samples: symreg.Samples) -> dict[str, np.ndarray]:
     """Radii of the correctness grid: the pre-registered grid in range, the set's own range out of it."""
     if dataset == IN_RANGE:
-        radii = grading.grid_radii()
+        radii = grading.grid_radii(GRID_R_RANGE)
     else:
         r = truth["r"].to_numpy()[samples.grade]
         radii = grading.grid_radii((float(r.min()), float(r.max())))
@@ -104,14 +101,20 @@ def main() -> None:
     parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR / "symreg")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     parser.add_argument("--workers", type=int, default=8)
-    parser.add_argument("--rules", choices=["round1", "round2"], default="round1",
+    parser.add_argument("--rules", choices=["round1", "round2", "round3"], default="round1",
                         help="round1: PREREGISTRATION.md with its amendments. round2: PREREGISTRATION_ROUND2.md "
-                             "(faithfulness and correctness on the resolved rows only; learned on all rows)")
+                             "(faithfulness and correctness on the resolved rows only; learned on all rows). "
+                             "round3: PREREGISTRATION_ROUND3.md, the round-two rules on the larger orbits")
+    parser.add_argument("--design", default=None, choices=list(DESIGNS),
+                        help="which data sets and correctness grid (default: big for round3, else base)")
     parser.add_argument("--verdict-protocol", default=None,
                         help="search protocol whose truth-control run sets the ceilings "
                              "(default: weighted for round1, weighted_resolved for round2)")
     args = parser.parse_args()
-    round2 = args.rules == "round2"
+    round2 = args.rules in ("round2", "round3")  # round three grades by the round-two rules
+    design = DESIGNS[args.design or ("big" if args.rules == "round3" else "base")]
+    global IN_RANGE, OOD_SETS, GRID_R_RANGE
+    IN_RANGE, OOD_SETS, GRID_R_RANGE = design.in_range, design.ood, design.grid_r_range
     verdict_protocol = args.verdict_protocol or ("weighted_resolved" if round2 else "weighted")
 
     runs = load_runs(args.results_dir)
@@ -143,7 +146,7 @@ def main() -> None:
         fy = next(s for s in run["per_seed"]["ay"] if s["seed"] == seed)
         return grading.Formula(fx["sympy"], fy["sympy"])
 
-    datasets = [IN_RANGE] + [d for d in data.OOD_SETS
+    datasets = [IN_RANGE] + [d for d in OOD_SETS
                              if symreg.subject_table_path("truth", d, args.data_dir).exists()]
     subjects = sorted({r["subject"] for r in runs if r["dataset"] == IN_RANGE})
     rows_out, form_out, verdict_out, ceiling_out = [], [], [], []
@@ -320,7 +323,8 @@ def main() -> None:
         "r2_threshold": grading.R2_THRESHOLD, "cosine_threshold": grading.COSINE_THRESHOLD,
         "p_window": grading.P_WINDOW, "p_ref_tolerance": grading.P_REF_TOLERANCE,
         "k_tolerance": grading.K_TOLERANCE, "resolved_gap": grading.RESOLVED_GAP,
-        "grid_in_range": {"r_range": grading.GRID_R_RANGE, "n_r": grading.GRID_N_R,
+        "design": design.name,
+        "grid_in_range": {"r_range": GRID_R_RANGE, "n_r": grading.GRID_N_R,
                           "n_theta": grading.GRID_N_THETA},
         "grid_out_of_range": "30 log-spaced radii over that set's grading-sample radius range, 72 angles",
         "correct_in_range": "direction, exponent window and strength on the grid",

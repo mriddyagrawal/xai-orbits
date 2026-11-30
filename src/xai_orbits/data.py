@@ -19,7 +19,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from xai_orbits.constants import DATA_DIR, DT, DT_NOMINAL, NUM_POINTS, UPSTREAM_COMMIT
+from xai_orbits.constants import DATA_DIR, DT, DT_NOMINAL, NUM_POINTS, UPSTREAM_COMMIT, effective_dt
+from xai_orbits.designs import BIG
 from xai_orbits.upstream import gen, kcb
 
 GM = 1.0
@@ -43,6 +44,13 @@ class SetSpec:
     a_range: tuple[float, float]
     e_range: tuple[float, float]
     description: str
+    num_points: int = NUM_POINTS
+    dt_nominal: float = DT_NOMINAL
+
+    @property
+    def dt(self) -> float:
+        """Spacing between saved snapshots of this set."""
+        return effective_dt(self.dt_nominal, self.num_points)
 
 
 TEST_SETS: dict[str, SetSpec] = {
@@ -67,6 +75,64 @@ TEST_SETS: dict[str, SetSpec] = {
     )
 }
 OOD_SETS = ("ood_wide", "ood_tight", "ood_ecc")
+
+# Round three (PREREGISTRATION_ROUND3.md): the same four sets with every semi-major
+# axis doubled and 200 snapshots per orbit. Fresh seeds; no orbit is shared with
+# the sets above.
+BIG_TEST_SETS: dict[str, SetSpec] = {
+    s.name: s
+    for s in (
+        SetSpec(
+            "big_in_range", 301, 1000, BIG.a_range, BIG.e_range,
+            "round three: fresh orbits from the round-three training distribution",
+            BIG.num_points, BIG.dt_nominal,
+        ),
+        SetSpec(
+            "big_ood_wide", 302, 1000, (4.0, 7.0), BIG.e_range,
+            "round three: larger orbits than any in training",
+            BIG.num_points, BIG.dt_nominal,
+        ),
+        SetSpec(
+            "big_ood_tight", 303, 1000, (0.6, 1.0), BIG.e_range,
+            "round three: smaller orbits, closer to the sun",
+            BIG.num_points, BIG.dt_nominal,
+        ),
+        SetSpec(
+            "big_ood_ecc", 304, 1000, BIG.a_range, (0.8, 0.95),
+            "round three: more eccentric orbits than any in training",
+            BIG.num_points, BIG.dt_nominal,
+        ),
+    )
+}
+ALL_TEST_SETS: dict[str, SetSpec] = {**TEST_SETS, **BIG_TEST_SETS}
+
+
+@dataclass(frozen=True)
+class TrainSpec:
+    """Sampling recipe for a training set that upstream's generator cannot produce."""
+
+    name: str
+    chunk_seeds: tuple[int, ...]  # one legacy numpy seed per chunk
+    chunk_size: int
+    a_range: tuple[float, float]
+    e_range: tuple[float, float]
+    num_points: int
+    dt_nominal: float
+
+    @property
+    def dt(self) -> float:
+        return effective_dt(self.dt_nominal, self.num_points)
+
+    @property
+    def n_orbits(self) -> int:
+        return self.chunk_size * len(self.chunk_seeds)
+
+
+# Round-three training set: 20,000 orbits in two chunks, as upstream. Upstream
+# seeds its chunks 1 and 2; these chunks use 201 and 202, so the orbits are new
+# and not scaled copies of the upstream training orbits.
+BIG_TRAIN = TrainSpec(BIG.train_set, (201, 202), 10_000, BIG.a_range, BIG.e_range,
+                      BIG.num_points, BIG.dt_nominal)
 
 
 def sample_params(spec: SetSpec, n_orbits: int | None = None) -> pd.DataFrame:
@@ -120,12 +186,12 @@ def generate_test_set(spec: SetSpec, n_orbits: int | None = None):
     """
     params = sample_params(spec, n_orbits)
     n = len(params)
-    traj = np.zeros((n, NUM_POINTS, 2), dtype=np.float64)
-    vels = np.zeros((n, NUM_POINTS, 2), dtype=np.float64)
+    traj = np.zeros((n, spec.num_points, 2), dtype=np.float64)
+    vels = np.zeros((n, spec.num_points, 2), dtype=np.float64)
     lrl = np.zeros((n, 2))
     drift = np.zeros(n)
     for i, row in enumerate(params.itertuples(index=False)):
-        pos, vel = integrate_orbit(row.e, row.a, row.angle)
+        pos, vel = integrate_orbit(row.e, row.a, row.angle, dt=spec.dt_nominal, num_points=spec.num_points)
         traj[i], vels[i] = pos, vel
         lrl[i] = lrl_vector(pos[0], vel[0])
         energy = specific_energy(pos, vel)
@@ -151,9 +217,9 @@ def save_test_set(spec: SetSpec, data_dir: Path = DATA_DIR, n_orbits: int | None
     config = {
         **asdict(spec),
         "n_orbits": len(params),
-        "num_points": NUM_POINTS,
-        "dt_nominal": DT_NOMINAL,
-        "dt_effective": DT,
+        "num_points": spec.num_points,
+        "dt_nominal": spec.dt_nominal,
+        "dt_effective": spec.dt,
         "GM": GM,
         "integrator": "upstream generate_kepler_trajectory (solve_ivp RK45, rtol=atol=1e-8)",
         "sampler": "numpy.random.default_rng(seed); e, a, angle drawn as three arrays",
@@ -187,9 +253,116 @@ def save_train_set(data_dir: Path = DATA_DIR, num_trajectories: int = TRAIN_NUM_
     return out
 
 
-def load_train(data_dir: Path = DATA_DIR, num_trajectories: int | None = None):
+def sample_train_params(spec: TrainSpec, chunk: int, n: int | None = None) -> pd.DataFrame:
+    """(e, a, angle) for the orbits of one chunk of a custom training set.
+
+    Uses the legacy generator ``numpy.random.RandomState(seed)``, as upstream
+    does, and the same order of draws: e, then a, then the angle, orbit by orbit.
+    """
+    n = spec.chunk_size if n is None else n
+    u = np.random.RandomState(spec.chunk_seeds[chunk]).random_sample((n, 3))
+    return pd.DataFrame({
+        "e": spec.e_range[0] + (spec.e_range[1] - spec.e_range[0]) * u[:, 0],
+        "a": spec.a_range[0] + (spec.a_range[1] - spec.a_range[0]) * u[:, 1],
+        "angle": 2.0 * np.pi * u[:, 2],
+    })
+
+
+def _train_orbit(job: tuple[float, float, float, float, int]):
+    """One training orbit and its upstream-style parameter record (runs in a worker process)."""
+    e, a, angle, dt_nominal, num_points = job
+    pos, vel = integrate_orbit(e, a, angle, dt=dt_nominal, num_points=num_points)
+    b = a * np.sqrt(1.0 - e**2)
+    ax, ay = lrl_vector(pos[0], vel[0])
+    record = {
+        "e": float(e), "a": float(a), "b": float(b), "c": float(e * a),
+        "average_radius": float(np.sqrt(a * b)),
+        "LRL_x": float(ax), "LRL_y": float(ay),
+        "LRL_magnitude": float(np.hypot(ax, ay)), "LRL_angle": float(np.arctan2(ay, ax)),
+        "n_x": float(np.cos(angle)), "n_y": float(np.sin(angle)),
+    }
+    return pos.astype(np.float32), record
+
+
+PARAM_KEYS = ("e", "a", "b", "c", "average_radius", "LRL_x", "LRL_y", "LRL_magnitude", "LRL_angle",
+              "n_x", "n_y")
+
+
+def save_custom_train_set(spec: TrainSpec, data_dir: Path = DATA_DIR, workers: int = 8,
+                          chunk_size: int | None = None) -> Path:
+    """Write a training set whose orbit size or snapshot count differs from upstream's.
+
+    Why this is a reimplementation: upstream's ``generate_trajectories`` fixes
+    the semi-major axis range (0.5 to 2.0) inside the function body and reads
+    the snapshot count from a module constant, so it cannot produce larger
+    orbits or longer ones. Only that sampling loop is replaced here. Every
+    orbit still comes out of upstream's integrator
+    (``generate_kepler_trajectory``), and the files follow upstream's chunk
+    layout, so upstream's own loaders read them unchanged.
+
+    Not written: upstream's ``euler_error_chunk`` files, which nothing reads.
+    ``chunk_size`` overrides the spec's chunk size (used by the tests).
+    """
+    import torch
+    from concurrent.futures import ProcessPoolExecutor
+
+    size = spec.chunk_size if chunk_size is None else chunk_size
+    out = Path(data_dir) / spec.name
+    out.mkdir(parents=True, exist_ok=True)
+    x_range, y_range = [np.inf, -np.inf], [np.inf, -np.inf]
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for chunk in range(len(spec.chunk_seeds)):
+            params = sample_train_params(spec, chunk, size)
+            jobs = [(row.e, row.a, row.angle, spec.dt_nominal, spec.num_points)
+                    for row in params.itertuples(index=False)]
+            results = list(pool.map(_train_orbit, jobs, chunksize=max(1, size // (workers * 8))))
+            traj = np.stack([r[0] for r in results])
+            if not np.all(np.isfinite(traj)):
+                raise RuntimeError(f"Integration failed in chunk {chunk} of {spec.name}")
+            torch.save(torch.from_numpy(traj).float(), out / f"trajectories_chunk_{chunk:06d}.pt")
+            lines = ["# Orbital parameters for Kepler trajectories (chunk)",
+                     "# Generated by xai_orbits.data.save_custom_train_set, in upstream's layout", "",
+                     "orbital_params = ["]
+            for i, (_, record) in enumerate(results):
+                comma = "," if i < len(results) - 1 else ""
+                body = ", ".join(f"'{k}': {record[k]:.10f}" for k in PARAM_KEYS)
+                lines.append(f"    {{{body}}}{comma}")
+            lines.append("]")
+            (out / f"orbital_params_chunk_{chunk:06d}.py").write_text("\n".join(lines) + "\n")
+            x_range = [min(x_range[0], float(traj[..., 0].min())), max(x_range[1], float(traj[..., 0].max()))]
+            y_range = [min(y_range[0], float(traj[..., 1].min())), max(y_range[1], float(traj[..., 1].max()))]
+
+    n_total = size * len(spec.chunk_seeds)
+    torch.save({
+        "num_trajectories": n_total, "num_points_per_trajectory": spec.num_points,
+        "chunk_size": size, "num_chunks": len(spec.chunk_seeds), "dt": spec.dt_nominal,
+        "seed": spec.chunk_seeds[0], "x_range": x_range, "y_range": y_range,
+    }, out / "metadata.pt")
+    config = {
+        "name": spec.name,
+        "generator": "xai_orbits.data.save_custom_train_set (upstream integrator, own sampling loop)",
+        "num_trajectories": n_total,
+        "chunk_size": size,
+        "seeds": f"chunk i uses numpy.random.RandomState({list(spec.chunk_seeds)}[i])",
+        "a_range": spec.a_range,
+        "e_range": spec.e_range,
+        "num_points": spec.num_points,
+        "dt_nominal": spec.dt_nominal,
+        "dt_effective": spec.dt,
+        "upstream_commit": UPSTREAM_COMMIT,
+    }
+    (out / "config.json").write_text(json.dumps(config, indent=2) + "\n")
+    return out
+
+
+def set_dt(name: str, data_dir: Path = DATA_DIR) -> float:
+    """Snapshot spacing of a stored data set, read from its config file."""
+    return float(json.loads((Path(data_dir) / name / "config.json").read_text())["dt_effective"])
+
+
+def load_train(data_dir: Path = DATA_DIR, num_trajectories: int | None = None, name: str = "train"):
     """Training-set trajectories (float32) and orbital parameters, via upstream loaders."""
-    d = str(Path(data_dir) / "train")
+    d = str(Path(data_dir) / name)
     traj = kcb.load_trajectories(d, num_trajectories_needed=num_trajectories)
     params = pd.DataFrame(kcb.load_orbital_params(d, num_trajectories_needed=num_trajectories))
     params.insert(0, "orbit", np.arange(len(params)))
@@ -209,8 +382,8 @@ def _range(values) -> list[float]:
     return [float(values.min()), float(values.max())]
 
 
-def summarize(traj: np.ndarray, params: pd.DataFrame) -> dict:
-    """Position and orbit-parameter ranges of a set."""
+def summarize(traj: np.ndarray, params: pd.DataFrame, dt: float = DT) -> dict:
+    """Position and orbit-parameter ranges of a set. ``dt`` is its snapshot spacing."""
     r = np.linalg.norm(traj.astype(np.float64), axis=-1)
     out = {
         "n_orbits": int(traj.shape[0]),
@@ -224,11 +397,11 @@ def summarize(traj: np.ndarray, params: pd.DataFrame) -> dict:
     }
     if "period" in params:
         out["period_range"] = _range(params["period"])
-        out["points_per_period_range"] = _range(params["period"] / DT)
+        out["points_per_period_range"] = _range(params["period"] / dt)
     else:
         period = 2.0 * np.pi * np.asarray(params["a"]) ** 1.5
         out["period_range"] = _range(period)
-        out["points_per_period_range"] = _range(period / DT)
+        out["points_per_period_range"] = _range(period / dt)
     if "max_rel_energy_drift" in params:
         out["max_rel_energy_drift"] = float(params["max_rel_energy_drift"].max())
     return out
