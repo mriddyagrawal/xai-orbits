@@ -656,3 +656,38 @@ by then is what gets reported.
 
 **Reporting.** A short addition to `RESULTS_2.0.md` under the label [X2].
 Files in `results/exploratory2/`.
+
+## 15. Third exploratory addition made AFTER results ([X3])
+
+### 2026-11-30, 10:07: untrained twins and a faithfulness ceiling for round three
+
+Requested by Mridul after round three's results
+(`PREREGISTRATION_ROUND3.md`, `RESULTS_2.0.md` section [R3]). Exploratory,
+labelled as such, and it changes no registered verdict. Written down before
+either part was run. `PREREGISTRATION_ROUND3.md` is not edited.
+
+**What was known.** All of round three. Seed 8's formula is the inverse-square
+law, (−0.934·x/r³, −0.989·y/r³), and is not Faithful (R² 0.984 against â on
+the resolved rows). Newton's law scores 0.987 against the same model. The
+untrained control that was registered and searched is seed 7 only; probes
+were run on all three untrained networks.
+
+**Part 1: every model's untrained twin.** `ctx2_rand8` and `ctx2_rand9` are
+the networks of seeds 8 and 9 before training (same initialization seed). The
+registered round-three search is run on them unchanged (library A, resolved
+radii, relative-error weights, 400 iterations, search seeds 0 to 2) and graded
+by the round-three rules. With `ctx2_rand7` this gives each trained model its
+own untrained twin under both explanation methods.
+
+**Part 2: how faithful could a formula of position be?** The search explains
+the model with a function of the current position only. The model's input is
+two positions. For each trained model and each noisy-truth control, two
+flexible regressors (gradient-boosted trees, scikit-learn defaults except 400
+iterations) are fitted to â on the t ≥ 20 rows of the fit orbits inside the
+resolved radii: one on the position (x, y), one on the model's full input,
+written as (x, y, x − x_prev, y − y_prev). Both are scored by pooled R² on
+the resolved rows of the grading sample, the rows the Faithful test uses. The
+first number estimates the best faithfulness any function of position can
+reach; the gap to the second is what position alone cannot carry. Because a
+fitted regressor has its own error, each number is a lower bound on its
+ceiling.
