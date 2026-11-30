@@ -163,6 +163,18 @@ sh scripts/run_round3.sh run              # only if the go rule is met: readout,
 `check` writes `results/round3/check/`. `run` writes
 `results/round3/{readout,probes,symreg}/` and `results/round3/tables.md`.
 
+Exploratory additions after round three [X3] (about 10 minutes), recorded in
+`PREREGISTRATION.md`, section 15:
+
+```bash
+.venv/bin/python scripts/run_symreg.py --dataset big_in_range --libraries A --protocols weighted_resolved \
+  --subjects truth ctx2_rand7 ctx2_rand8 ctx2_rand9 --results-dir results/round3/untrained/symreg
+.venv/bin/python scripts/grade_symreg.py --rules round3 --results-dir results/round3/untrained/symreg
+.venv/bin/python scripts/make_round2_tables.py --round 3 --symreg results/round3/untrained/symreg --pilot \
+  > results/round3/untrained/tables.md
+.venv/bin/python scripts/faithfulness_ceiling.py
+```
+
 ## 13. Grade everything, update the manifest, draw the figures
 
 ```bash

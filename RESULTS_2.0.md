@@ -10,7 +10,7 @@ lost, and what the results mean for citing Liu et al. as an example.
 comes from the files in `results/`. Round three [R3] was added later the same
 day and is reported in this file only.
 
-**Five kinds of evidence, labelled throughout.**
+**Six kinds of evidence, labelled throughout.**
 
 | Label | What it is | Weight |
 |---|---|---|
@@ -19,6 +19,7 @@ day and is reported in this file only.
 | **[P]** | Round-two pilot: a second test was pre-registered ([`PREREGISTRATION_ROUND2.md`](PREREGISTRATION_ROUND2.md)), piloted on the exploratory models, and dropped under its own go rule. No round-two model was trained. | Suggestive only |
 | **[X2]** | Second exploratory run, after everything above was known: the same noise-free models, with the search weighted by each model's own error variance (`PREREGISTRATION.md`, section 14). | Suggestive only |
 | **[R3]** | Round three: pre-registered before any of its models was trained ([`PREREGISTRATION_ROUND3.md`](PREREGISTRATION_ROUND3.md)). Orbits twice the size, 200 snapshots, 2-step models without input noise, seeds 7 to 9. | Confirmatory for those seeds; the design was chosen after seeing everything above |
+| **[X3]** | Third exploratory run, after round three's results: the untrained twins of the round-three models, and an estimate of how faithful any formula of position could be (`PREREGISTRATION.md`, section 15). | Suggestive only |
 
 ## The result in one paragraph
 
@@ -512,6 +513,72 @@ Nothing in the registered protocol was changed after the check, and no
 threshold was moved. Files: `results/round3/` (`tables.md` has every table),
 `figures/fig6_round3_larger_orbits.png`.
 
+### Why the formulas are unfaithful, and what an untrained network yields [X3]
+
+Exploratory, run after round three's results and recorded before it was run.
+It changes no registered verdict.
+
+**How faithful could a formula of position be?** The search explains a model
+with a function of the current position. The 2-step model sees two positions.
+Two flexible regressors were fitted to each model's implied acceleration, one
+on the position and one on the model's full input, and scored on the rows the
+Faithful test uses. R² against â:
+
+| Model | Newton's law | Best function of position | Best function of the full input | The search's formula |
+|---|---:|---:|---:|---:|
+| seed 7 | 0.992 | 0.993 | 0.994 | 0.972 |
+| seed 8 | 0.988 | 0.986 | 0.994 | 0.984 |
+| seed 9 | 0.981 | 0.990 | 0.993 | 0.910 |
+
+The three seeds are unfaithful for three different reasons:
+
+- **Seed 8: the explanation sees less than the model does.** With position
+  alone nothing reaches 0.99, and Newton's law is the best description found
+  (0.988). With the model's full input a regressor reaches 0.994. About 0.6%
+  of the variance in what this model does depends on the previous position,
+  and no formula of position can carry it. The Faithful bar was out of reach
+  for this model before the search began.
+- **Seed 7: a faithful formula exists and the search did not return it.**
+  Newton's law would have passed (0.992). The search minimises an error that
+  gives every radius bin the same say; faithfulness is scored by raw R².
+- **Seed 9: the model has a systematic error of its own.** The most faithful
+  function of position (0.990) is not Newton's law (0.981). For this model a
+  faithful formula and a correct one are different formulas.
+
+The regressors are lower bounds on these ceilings. On the truth control they
+reach 0.998 and 0.996 where Newton's law reaches 0.999, so the slack is about
+0.002 to 0.004. For the three noisy-truth controls, whose error is independent
+of everything, the full input adds nothing (−0.002 to −0.003), which is the
+check that the gain for seed 8 (+0.008) is not an artefact of the extra
+inputs.
+
+**Each model's untrained twin.** `ctx2_rand7`, `ctx2_rand8` and `ctx2_rand9`
+are the same networks before training. Both explanation methods were applied
+to them unchanged:
+
+| Network | Learned | Search: Faithful | Search: formula | Search: Correct | Probe F_x / F_y / \|F\| |
+|---|---|---|---|---|---|
+| seed 7, untrained | no | yes (0.999) | ≈ −25·r (p −0.97) | no | 0.982 / 0.982 / 0.991 |
+| seed 8, untrained | no | yes (0.999) | ≈ −25·r (p −0.97) | no | 0.960 / 0.970 / 0.981 |
+| seed 9, untrained | no | yes (0.998) | ≈ −24·r (p −0.98) | no | 0.975 / 0.980 / 0.989 |
+| seed 8, trained | yes | no (0.984) | −0.93·x/r³, −0.99·y/r³ | yes | 0.997 / 0.998 / 0.999 |
+
+- **The search returns a clean, faithful law from a network that learned
+  nothing.** It is a linear restoring force of strength 24 to 25, which is
+  1/Δt² = 24.75. The readout subtracts 2p_t − p_{t−1} from the prediction, so a
+  network whose output barely depends on its input is read as the force −p/Δt².
+  The formula describes the untrained network almost perfectly. Only the grade
+  against the known law rejects it.
+- **The probes report force in the untrained networks at 0.96 to 0.99**, and a
+  1/r force that does not exist at 0.997 to 0.999.
+
+So on these orbits faithfulness alone cannot tell a law from a readout
+artefact, and a probe score alone cannot tell a trained model from an
+untrained one. Seed 8 is the mirror image: the right law, graded unfaithful
+for a reason no formula of position could have fixed.
+
+Files: `results/round3/faithfulness_ceiling/`, `results/round3/untrained/`.
+
 ## 5.5 What it means for the four outcomes
 
 ### Where the four pairings sit on Table 2
@@ -589,6 +656,10 @@ exactly, with this much position error, would land in the same cell.
 - On the larger orbits the probe cannot tell a trained model from an untrained
   one: force is decoded at 0.998 from one and 0.97 to 0.99 from the other.
   [R3]
+- An untrained network yields a faithful formula (0.999) from the search and
+  a force probe at 0.96 to 0.99. Only grading against the known law rejects
+  the first, and only the untrained baseline exposes the second. [R1], [R3],
+  [X3]
 - Each null comes with a control that says why.
 
 **Weak. These need their caveats.**
@@ -604,7 +675,9 @@ exactly, with this much position error, would land in the same cell.
   tests one context on three seeds.
 - Seed 8 of round three is one seed. Its formula is the law, and the reason it
   is not "Discovery works" is a faithfulness score of 0.984 against a bar of
-  0.99 that the law itself (0.987) could not have met for that model.
+  0.99 that the law itself (0.987) could not have met for that model. An
+  exploratory check suggests no formula of position could have met it: part
+  of what the model does depends on the previous position. [X3]
 - The models of round three are further from the upstream recipe than any
   before: no input noise, three times the steps, larger and longer orbits.
 
@@ -644,6 +717,8 @@ exactly, with this much position error, would land in the same cell.
   what could not be graded traces to these.
 - The Newton framing: regressing an acceleration on position presupposes the
   kind of law being sought, and the untrained control shows it is not neutral.
+  It also hides from the explanation whatever the model does with its second
+  input, the previous position. [X3]
 - Raw R² is dominated by small radii, for the probes' force targets and for
   the faithfulness test alike.
 - Symbolic regression is a stochastic search; verdicts use the best of three.
@@ -689,5 +764,6 @@ Recorded with dates and reasons in `PREREGISTRATION.md` (sections 10 to 14),
 | `results/round2/pilot/tables.md` | the round-two pilot tables |
 | `results/exploratory2/` | the [X2] run: formulas, verdicts, weights per bin, loss diagnostic |
 | `results/round3/` | round three [R3]: design scan, true-orbit cutoffs, the check, readout, probes, formulas, verdicts, `tables.md` |
+| `results/round3/faithfulness_ceiling/`, `results/round3/untrained/` | the [X3] run: faithfulness ceilings, and the search on the untrained twins |
 | `figures/` | figures 1 to 6 (figure 6 is round three) |
 | [`REPRODUCE.md`](REPRODUCE.md) | the commands, in order |
