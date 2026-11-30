@@ -552,3 +552,21 @@ on the in-range set and on each out-of-range set. Probe R² appears nowhere in
 that definition, and the inside-view mapping of section 7 uses the same
 behavioral test for its "learned" column. The only clarification is in A3: it
 is judged on the full grading sample.
+
+## 12. Log of the reproduction check
+
+### 2026-11-30, 03:57: the check failed for force; work continued on Mridul's decision
+
+The pre-registered reproduction check (section 6) failed. Best-layer held-out
+R², last token, mean of three seeds: F_x 0.943 and F_y 0.868 in the 2-step
+model, against a threshold of 0.99. Geometry in the 100-step model passed
+(a 0.996, LRL_x 0.9985, LRL_y 0.998).
+
+As required, work stopped, everything was committed (`9c74625`) and the
+numbers were reported. They included that upstream's own in-sample probe code
+scores the same 2-step models at 0.998 to 0.9997 on F_x and F_y, so the models
+match the paper and the shortfall comes from held-out scoring.
+
+Mridul chose to continue to steps 7 to 10. H1 is recorded as: not supported
+for force under the pre-registered held-out test, reproduced under the
+paper's in-sample protocol, supported for geometry. No threshold was changed.
