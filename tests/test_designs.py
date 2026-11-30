@@ -123,3 +123,23 @@ def test_subject_kinds():
     assert symreg.kind_of("ctx2_seed1_nf") == "noise_free"
     assert symreg.kind_of("ctx2_seed7_r3") == "round3"
     assert symreg.kind_of("ctx100_seed2") == "trained"
+
+
+def test_round_three_cutoffs_match_the_true_orbit_table():
+    """The registered cutoffs are the ones the 5% rule gives on the true orbits."""
+    import pandas as pd
+
+    from xai_orbits import grading
+    from xai_orbits.constants import RESULTS_DIR
+
+    path = RESULTS_DIR / "round3" / "true_orbits" / "resolved_bins.csv"
+    if not path.exists():
+        pytest.skip("results/round3/true_orbits has not been generated")
+    table = pd.read_csv(path)
+    for name in data.BIG_TEST_SETS:
+        sub = table[table.dataset == name].sort_values("bin")
+        resolved = sub["resolved"].to_numpy()
+        assert resolved[np.argmax(resolved):].all()          # one block reaching the largest radius
+        assert sub.loc[sub.resolved, "r_lo"].min() == pytest.approx(grading.RESOLVED_CUTOFFS[name], abs=1e-5)
+        assert (sub.loc[sub.resolved, "median_rel_gap_fd_vs_analytic"] <= grading.RESOLVED_GAP).all()
+        assert (sub.loc[~sub.resolved, "median_rel_gap_fd_vs_analytic"] > grading.RESOLVED_GAP).all()

@@ -40,6 +40,13 @@ RESOLVED_CUTOFFS = {
     "ood_wide": 0.572297,
     "ood_tight": 0.408882,
     "ood_ecc": 0.606770,
+    # Round three (PREREGISTRATION_ROUND3.md, section 4): the same rule on the larger
+    # orbits (results/round3/true_orbits/resolved_bins.csv). Every bin of big_ood_wide
+    # is resolved, so its cutoff is the smallest radius of its rows.
+    "big_in_range": 0.622864,
+    "big_ood_wide": 2.729834,
+    "big_ood_tight": 0.482142,
+    "big_ood_ecc": 0.708302,
 }
 # Round two, section 6: trained minus randomized-weights probe R^2 for F_x, F_y, |F|.
 SELECTIVITY_THRESHOLD = 0.10
