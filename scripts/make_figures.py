@@ -173,16 +173,20 @@ def fig3_loglog() -> None:
 def fig4_grid() -> None:
     """Learned / faithful / correct per model and data set, without and with the 5% fallback."""
     v = pd.read_csv(RESULTS_DIR / "symreg" / "verdicts.csv")
-    v = v[(v.source == "in_range:A:weighted") & (v.kind == "trained")]
-    subjects = [f"ctx{c}_seed{s}" for c in (2, 100) for s in (1, 2, 3)]
-    row_labels = [f"{'2-step' if c == 2 else '100-step'}, seed {s}" for c in (2, 100) for s in (1, 2, 3)]
-    shade = {"Discovery works": "white", "Learned but hidden": "0.85",
-             "Explanation unfaithful": "0.7", "Never learned": "0.5", "Inconsistent": "0.95"}
-    hatch = {"Explanation unfaithful": "///", "Never learned": None, "Learned but hidden": "...",
-             "Discovery works": None, "Inconsistent": "xx"}
-    mark = {True: "✓", False: "✗"}
+    v = v[(v.source == "in_range:A:weighted") & v.kind.isin(["trained", "truth", "noise_free"])]
+    subjects = ["truth"] + [f"ctx{c}_seed{s}" for c in (2, 100) for s in (1, 2, 3)]
+    row_labels = ["truth control"] + [f"{'2-step' if c == 2 else '100-step'}, seed {s}"
+                                      for c in (2, 100) for s in (1, 2, 3)]
+    if (v.kind == "noise_free").any():  # exploratory models, added after results
+        subjects += [f"ctx2_seed{s}_nf" for s in (1, 2, 3)]
+        row_labels += [f"2-step, no input noise,\nseed {s} (exploratory)" for s in (1, 2, 3)]
+    code = {"Discovery works": "DW", "Learned but hidden": "LH", "Explanation unfaithful": "EU",
+            "Never learned": "NL", "Inconsistent": "??"}
+    shade = {"DW": "white", "LH": "0.9", "EU": "0.8", "NL": "0.93", "??": "white"}
+    hatch = {"DW": None, "LH": "...", "EU": "////", "NL": None, "??": "xx"}
+    mark = {True: "\u2713", False: "\u2717"}
 
-    fig, axes = plt.subplots(1, 2, figsize=(13, 5.2))
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 0.72 * len(subjects)))
     for ax, rng, title in zip(axes, ("without", "with"),
                               ("(a) Correctness judged on all radii",
                                "(b) Correctness judged on resolved radii only (5% fallback)")):
@@ -195,26 +199,32 @@ def fig4_grid() -> None:
                     ax.text(j + 0.5, y + 0.5, "no verdict", ha="center", va="center", fontsize=8, color="0.3")
                     continue
                 row = sub.loc[(subject, dataset)]
-                key = row["outcome"].split(" (")[0]
-                ax.add_patch(plt.Rectangle((j, y), 1, 1, facecolor=shade.get(key, "white"), edgecolor="black",
-                                           linewidth=0.8, hatch=hatch.get(key)))
-                flags = ("" if row["faithfulness_test_informative"] else "†") + \
-                        ("" if row["correctness_test_informative"] else "‡")
-                text = (f"learned {mark[bool(row['learned'])]}   faithful {mark[bool(row['faithful'])]}   "
-                        f"correct {mark[bool(row['correct'])]}\n{key} {flags}")
-                ax.text(j + 0.5, y + 0.5, text, ha="center", va="center", fontsize=7.2,
-                        bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 1.5})
+                key = code[row["outcome"].split(" (")[0]]
+                ax.add_patch(plt.Rectangle((j, y), 1, 1, facecolor=shade[key], edgecolor="black",
+                                           linewidth=0.8, hatch=hatch[key]))
+                f_flag = "" if row["faithfulness_test_informative"] else "\u2020"
+                c_flag = "" if row["correctness_test_informative"] else "\u2021"
+                text = (f"L{mark[bool(row['learned'])]}  F{mark[bool(row['faithful'])]}{f_flag}  "
+                        f"C{mark[bool(row['correct'])]}{c_flag}\n{key}")
+                ax.text(j + 0.5, y + 0.5, text, ha="center", va="center", fontsize=8.5, linespacing=1.5,
+                        fontweight="bold" if key in ("DW", "EU", "LH") else "normal",
+                        bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.5})
         ax.set_xlim(0, len(SETS)), ax.set_ylim(0, len(subjects))
         ax.set_xticks(np.arange(len(SETS)) + 0.5, [SET_LABEL[d] for d in SETS])
-        ax.set_yticks(np.arange(len(subjects)) + 0.5, row_labels[::-1])
+        ax.set_yticks(np.arange(len(subjects)) + 0.5, row_labels[::-1] if ax is axes[0] else [])
         ax.tick_params(length=0)
         ax.grid(False)
-        ax.set_title(title, loc="left")
+        ax.set_title(title, loc="left", fontsize=10)
         for side in ("left", "bottom"):
             ax.spines[side].set_visible(False)
-    fig.text(0.5, 0.0, "Formula: library A, weighted search, fitted in range. 'Learned' and 'faithful' always use "
-             "all radii.\n† faithfulness test uninformative here (the best case fails it).  "
-             "‡ correctness test uninformative here.", ha="center", fontsize=8)
+    fig.text(0.5, -0.02,
+             "L = model learned the law (behavior)   F = formula faithful to the model   C = formula correct      "
+             "\u2713 passes, \u2717 fails\n"
+             "DW = Discovery works   LH = Learned but hidden   EU = Explanation unfaithful   NL = Never learned\n"
+             "Formula: library A, weighted search, fitted in range. L and F always use all radii.   "
+             "\u2020 / \u2021: that test is uninformative here (the best case fails it).",
+             ha="center", va="top", fontsize=8.5, linespacing=1.6)
+    fig.subplots_adjust(wspace=0.06)
     save(fig, "fig4_faithful_correct_grid.png")
 
 
