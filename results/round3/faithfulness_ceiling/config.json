@@ -1,0 +1,20 @@
+{
+  "dataset": "big_in_range",
+  "regressor": "sklearn HistGradientBoostingRegressor",
+  "max_iter": 400,
+  "random_state": 0,
+  "other_settings": "scikit-learn defaults",
+  "train_rows": "t >= 20, fit orbits, resolved radii",
+  "test_rows": "grading sample, resolved radii",
+  "features_position": [
+    "x",
+    "y"
+  ],
+  "features_full_input": [
+    "x",
+    "y",
+    "x - x_prev",
+    "y - y_prev"
+  ],
+  "note": "each fitted R^2 is a lower bound on the ceiling for its feature set"
+}
