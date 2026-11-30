@@ -267,3 +267,40 @@ al.'s models contain; and conclusions hold on the resolved radii only.
 
 None at the time of writing. Any deviation is recorded here with its reason
 and its own commit.
+
+## 12. Pilot outcome and decision
+
+### 2026-11-30, 05:36: the go rule is not met; round two is dropped
+
+The pilot ran as described in section 9 (`results/round2/pilot/`).
+
+**Condition 1, met.** Under the round-two rules the truth-control formula is
+Faithful and Correct in range. The search returned Newton's law without a
+softening term, a = (−0.9992·x / r³, −y / (r³ + 0.0012)): R² 0.9952 against
+a_FD on the resolved rows, cosine 1.0000, exponent 1.998, strength 0.998
+against a reference of 0.999. All three search seeds are Correct. Every
+ceiling is informative on all four data sets.
+
+**Condition 2, not met.** None of the three exploratory noise-free models
+lands in Discovery works:
+
+| Model (exploratory) | Learned | R²(formula, â), resolved rows | Faithful | Cosine | p | k | Correct | Outcome |
+|---|---|---:|---|---:|---:|---:|---|---|
+| no input noise, seed 1 | yes (0.999) | 0.982 | no | 0.998 | 1.834 | 1.040 | no | Learned but hidden |
+| no input noise, seed 2 | yes (0.998) | 0.992 | yes | 0.986 | 1.846 | 1.045 | no | Learned but hidden |
+| no input noise, seed 3 | yes (0.993) | 0.983 | no | 0.960 | 2.086 | 0.952 | no | Learned but hidden |
+
+**Decision: drop.** By section 9 round two is not run. No model was trained
+for it, seeds 4, 5, 6 were never used, and nothing in this file was changed
+after the pilot. `scripts/run_round2.sh` holds the commands that would have
+run and was not executed.
+
+What the pilot shows, for the record: fitting on the resolved radii fixed the
+instrument on perfect data and did not make the models' formulas Newtonian.
+The exponents moved further from 2 than with the all-radii fit (1.83 and 1.85
+against 1.947 and 1.948). Newton's law itself scores R² 0.992, 0.991 and 0.987
+against these models on the resolved rows, so for seeds 1 and 2 it would have
+been both Faithful and Correct had the search returned it. The search prefers
+other formulas because, under its relative-error loss, they fit the outer
+radius bins better, where the models' signal-to-noise falls to between 1 and
+5 and a position bias of a fraction of a percent is as large as gravity.
