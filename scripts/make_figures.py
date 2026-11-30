@@ -171,7 +171,7 @@ def fig3_loglog() -> None:
 
 # ---------------------------------------------------------------------------
 def fig4_grid() -> None:
-    """Learned / faithful / correct per model and data set, full and resolved radius range."""
+    """Learned / faithful / correct per model and data set, without and with the 5% fallback."""
     v = pd.read_csv(RESULTS_DIR / "symreg" / "verdicts.csv")
     v = v[(v.source == "in_range:A:weighted") & (v.kind == "trained")]
     subjects = [f"ctx{c}_seed{s}" for c in (2, 100) for s in (1, 2, 3)]
@@ -183,10 +183,10 @@ def fig4_grid() -> None:
     mark = {True: "✓", False: "✗"}
 
     fig, axes = plt.subplots(1, 2, figsize=(13, 5.2))
-    for ax, rng, title in zip(axes, ("full", "resolved"),
-                              ("(a) All radii of the grading sample", "(b) Resolved radii only "
-                               "(finite difference within 5% of $-r/r^3$)")):
-        sub = v[v.range == rng].set_index(["subject", "dataset"])
+    for ax, rng, title in zip(axes, ("without", "with"),
+                              ("(a) Correctness judged on all radii",
+                               "(b) Correctness judged on resolved radii only (5% fallback)")):
+        sub = v[(v.correctness_fallback == rng) & v.has_correctness_verdict].set_index(["subject", "dataset"])
         for i, subject in enumerate(subjects):
             for j, dataset in enumerate(SETS):
                 y = len(subjects) - 1 - i
@@ -212,8 +212,9 @@ def fig4_grid() -> None:
         ax.set_title(title, loc="left")
         for side in ("left", "bottom"):
             ax.spines[side].set_visible(False)
-    fig.text(0.5, 0.01, "Formula: library A, weighted search, fitted in range. † faithfulness test uninformative "
-             "here (best case fails it).  ‡ correctness test uninformative here.", ha="center", fontsize=8)
+    fig.text(0.5, 0.0, "Formula: library A, weighted search, fitted in range. 'Learned' and 'faithful' always use "
+             "all radii.\n† faithfulness test uninformative here (the best case fails it).  "
+             "‡ correctness test uninformative here.", ha="center", fontsize=8)
     save(fig, "fig4_faithful_correct_grid.png")
 
 

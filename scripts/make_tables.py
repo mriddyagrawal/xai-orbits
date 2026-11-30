@@ -194,12 +194,13 @@ def symreg_tables() -> None:
             md(f.sort_values(["fit_dataset", "protocol", "subject", "component"])[cols], 4))
 
     v = pd.read_csv(d / "verdicts.csv")
-    cols = ["subject", "range", "r2_ahat_vs_afd", "learned", "faith_r2", "faith_r2_relative",
-            "faith_median_rel_err", "faithful", "world_r2", "mean_cosine", "p", "k", "p_ref", "k_ref",
-            "correct", "outcome"]
+    cols = ["subject", "correctness_fallback", "interpreted", "r2_ahat_vs_afd", "learned", "faith_r2",
+            "faith_r2_relative", "faith_median_rel_err", "faithful", "world_r2", "mean_cosine", "p", "k",
+            "p_ref", "k_ref", "correct", "outcome"]
     for source in sorted(v[v.dataset == "in_range_test"]["source"].unique()):
         sub = v[(v.dataset == "in_range_test") & (v.source == source)]
-        section(f"In range: verdicts for formula source `{source}`", md(sub[cols]))
+        section(f"In range: verdicts for formula source `{source}` (learned and faithful use all radii; "
+                "correctness without / with the 5% fallback)", md(sub[cols]))
 
     rows = pd.read_csv(d / "grades_rows.csv")
     newton = rows[(rows.source == "newton") & (rows.rows.isin(["grade", "grade_resolved"]))]
@@ -207,18 +208,28 @@ def symreg_tables() -> None:
     section("Reference: Newton's law itself against each subject (faith = against the subject's a_hat)",
             md(newton[cols_n].sort_values(["dataset", "rows", "subject"])))
 
-    seeds = rows[rows.source.str.contains(":seed") & (rows.rows == "grade_resolved")]
+    all_t = rows[(rows.rows.isin(["grade", "grade_all_t"])) & rows.subject.str.startswith("ctx2_seed")
+                 & rows.source.isin(["in_range:A:weighted", "newton"])]
+    if len(all_t):
+        cols_a = ["subject", "dataset", "source", "rows", "faith_n_rows", "faith_r2", "faith_median_rel_err",
+                  "world_r2"]
+        section("Secondary (amendment A1): 2-step models graded on all t next to t >= 20",
+                md(all_t[cols_a].sort_values(["dataset", "source", "subject", "rows"])))
+
+    form = pd.read_csv(d / "grades_form.csv")
+    seeds = form[form.source.str.contains(":seed") & (form.dataset == "in_range_test")]
     if len(seeds):
-        section("Search-seed spread (weighted protocol, resolved radii): faithfulness R2 of each seed's formula",
-                md(seeds.pivot_table(index="subject", columns="source", values="faith_r2").reset_index()))
+        cols_s = ["subject", "source", "grid", "mean_cosine", "p", "k", "correct"]
+        section("Search-seed spread (weighted protocol, in range): the form test for each seed's formula",
+                md(seeds[cols_s].sort_values(["subject", "grid", "source"])))
 
     ood = v[(v.dataset != "in_range_test") & (v.kind == "trained")]
-    cols_o = ["subject", "dataset", "source", "range", "r2_ahat_vs_afd", "learned", "faith_r2",
-              "faith_median_rel_err", "faithful", "world_r2", "correct", "correct_form", "outcome",
+    cols_o = ["subject", "dataset", "source", "correctness_fallback", "interpreted", "r2_ahat_vs_afd", "learned",
+              "faith_r2", "faith_median_rel_err", "faithful", "world_r2", "correct", "correct_form", "outcome",
               "faithfulness_test_informative", "correctness_test_informative"]
     if len(ood):
         section("Out of range: verdicts per model, data set and formula source",
-                md(ood.sort_values(["dataset", "source", "range", "subject"])[cols_o]))
+                md(ood.sort_values(["dataset", "source", "correctness_fallback", "subject"])[cols_o]))
 
 
 def main() -> None:
