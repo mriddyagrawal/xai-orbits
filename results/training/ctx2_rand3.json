@@ -1,0 +1,41 @@
+{
+  "model_id": "ctx2_rand3",
+  "trained": false,
+  "train_config": {
+    "block_size": 2,
+    "seed": 3,
+    "n_layer": 2,
+    "n_head": 1,
+    "n_embd": 32,
+    "num_trajectories": 10000,
+    "n_steps": 20001,
+    "lr": 0.001,
+    "weight_decay": 0.0,
+    "noise_scale": 0.1,
+    "base_batch_size": 128,
+    "prob_freq": 5000,
+    "loss_mask": "all",
+    "device": "cpu",
+    "threads": 1,
+    "data_dir": "/Users/mriddy/Desktop/CSC475/xai-orbits/data/train",
+    "batch_size": 6400,
+    "init_seed": 10003
+  },
+  "model_config": {
+    "block_size": 2,
+    "n_layer": 2,
+    "n_head": 1,
+    "n_embd": 32,
+    "dropout": 0.0,
+    "bias": true,
+    "input_dim": 2,
+    "attention_alpha": 0.0
+  },
+  "training_loop": null,
+  "upstream_commit": "d1e37bd3597ae507b1726e10d9b40ff942606ab3",
+  "torch_version": "2.15.0",
+  "checkpoint": "checkpoints/ctx2_rand3.pt",
+  "checkpoint_sha256": "b07033eee97990caa15be041899fece9498b46b25a1d50afb938662de12cc501",
+  "wall_time_seconds": 0.0031571388244628906,
+  "n_parameters": 25698
+}
