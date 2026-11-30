@@ -25,8 +25,11 @@ model (faithfulness) and against Newton (correctness), in the training range
 and out of it.
 
 Hypotheses and pass/fail thresholds are fixed in
-[`PREREGISTRATION.md`](PREREGISTRATION.md) before any results exist. Results
-are in [`RESULTS.md`](RESULTS.md).
+[`PREREGISTRATION.md`](PREREGISTRATION.md) before any results exist. The
+write-up to read first is [`RESULTS_2.0.md`](RESULTS_2.0.md);
+[`RESULTS.md`](RESULTS.md) is the full record behind it. A second test was
+pre-registered in [`PREREGISTRATION_ROUND2.md`](PREREGISTRATION_ROUND2.md),
+piloted, and dropped under its own go rule.
 
 ## Layout
 

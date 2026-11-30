@@ -1,5 +1,9 @@
 # Results: the orbit XAI experiment (draft for Section 5)
 
+> **A shorter, reorganised version for the paper is in
+> [`RESULTS_2.0.md`](RESULTS_2.0.md).** This file is the full record that
+> version draws on; it was written as results came in.
+
 All numbers come from the files in `results/`. The full tables are in
 [`results/tables.md`](results/tables.md); the tables below are the ones the
 text relies on. Thresholds and definitions are in
