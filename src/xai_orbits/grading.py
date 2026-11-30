@@ -252,3 +252,22 @@ def resolved_bins(r: np.ndarray, a_fd: np.ndarray, a_an: np.ndarray, edges: np.n
         m = bins == b
         out[b] = bool(m.any() and np.median(rel[m]) <= gap)
     return out
+
+
+# ---------------------------------------------------------------------------
+# Quick checks that need no symbolic regression
+# ---------------------------------------------------------------------------
+
+def quick_checks(x: np.ndarray, y: np.ndarray, acc: np.ndarray) -> dict:
+    """Log-log slope of |a| against r and mean cosine between a and -r_hat, on rows.
+
+    An inverse-square central force gives slope -2 and cosine 1.
+    """
+    r = np.hypot(x, y)
+    p, k = power_law_fit(r, np.linalg.norm(acc, axis=-1))
+    return {
+        "loglog_slope": float(-p),
+        "loglog_k": k,
+        "mean_cosine": mean_cosine_to_center(np.asarray(acc, dtype=np.float64), x, y),
+        "slope_is_inverse_square": bool(np.isfinite(p) and P_WINDOW[0] <= p <= P_WINDOW[1]),
+    }

@@ -183,3 +183,45 @@ def test_snr_table_and_storage_roundtrip(orbits, tmp_path):
     assert (snr.loc[snr.n > 0, "snr_median"] > 0).all()
     readout.save_table(tab, tmp_path / "t.npz")
     assert readout.load_table(tmp_path / "t.npz").equals(tab)
+
+
+def test_error_anatomy_recovers_a_known_velocity_shrinkage(orbits):
+    """A predictor that under-extrapolates the last step by 30% shows coef_step = -0.3."""
+    traj, _ = orbits
+    t_index = readout.readout_t_index(2)
+    traj64 = traj.astype(np.float64)
+    step = traj64[:, t_index] - traj64[:, t_index - 1]
+    pred = traj64[:, t_index + 1] - 0.3 * step
+    tab = readout.table_from_predictions(traj, pred, t_index)
+    res = readout.error_anatomy(tab)
+    assert res["coef_step"] == pytest.approx(-0.3, abs=1e-6)
+    assert res["coef_position"] == pytest.approx(0.0, abs=1e-6)
+    assert res["explained_by_step_and_position"] == pytest.approx(1.0)
+    exact = readout.error_anatomy(readout.truth_table(traj).assign(ax_hat=lambda d: d.ax_fd + 1e-3))
+    assert abs(exact["coef_step"]) < 1e-2
+
+
+def test_noisy_truth_matches_the_models_error_level_per_bin():
+    from xai_orbits.sampling import log_radius_edges, radius_bin
+    traj, _, _ = data.generate_test_set(data.TEST_SETS["in_range_test"], n_orbits=150)
+    model = build_model(2, init_seed=0)
+    tab = readout.readout_table(model, traj)
+    edges = log_radius_edges(tab.loc[tab.t >= 20, "r"].to_numpy(), 5)
+    noisy, sigma = readout.noisy_truth_table(traj, tab, edges, seed=0)
+    assert len(noisy) == len(tab) and np.array_equal(noisy["t"], tab["t"])
+    assert np.array_equal(noisy["ax_fd"], tab["ax_fd"])  # same true orbits
+    bins = radius_bin(tab["r"].to_numpy(), edges)
+    primary = tab["t"].to_numpy() >= 20
+    for b in range(5):
+        m = primary & (bins == b)
+        model_rms = np.sqrt(np.mean((tab.loc[m, ["x_pred", "y_pred"]].to_numpy()
+                                     - tab.loc[m, ["x_next", "y_next"]].to_numpy()) ** 2))
+        noisy_rms = np.sqrt(np.mean((noisy.loc[m, ["x_pred", "y_pred"]].to_numpy()
+                                     - noisy.loc[m, ["x_next", "y_next"]].to_numpy()) ** 2))
+        assert sigma["sigma_per_coordinate"][b] == pytest.approx(model_rms)
+        assert noisy_rms == pytest.approx(model_rms, rel=0.15)
+    # The implied acceleration of the noisy control is a_FD plus noise / dt^2.
+    extra = (noisy["x_pred"] - noisy["x_next"]) / DT**2
+    assert np.allclose(noisy["ax_hat"] - noisy["ax_fd"], extra, atol=1e-9)
+    again, _ = readout.noisy_truth_table(traj, tab, edges, seed=0)
+    assert again.equals(noisy)

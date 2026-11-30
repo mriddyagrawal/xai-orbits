@@ -245,6 +245,75 @@ def snr_by_radius(table: pd.DataFrame, edges: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def error_anatomy(table: pd.DataFrame, dt: float = DT) -> dict:
+    """Exploratory: how much of the readout error is explained by position, and by the last step?
+
+    Fits e = a_hat - a_FD by least squares with scalar coefficients on two
+    vectors: the last step in acceleration units, d / dt^2 with
+    d = p_t - p_{t-1}, and the position p_t.
+
+    If the model predicted p_hat = p_t + alpha d + (true curvature), the
+    coefficient on d / dt^2 would be alpha - 1: zero for an exact integrator,
+    negative for a predictor that shrinks the velocity it sees. Training on
+    noisy inputs gives a model reason to do exactly that.
+    """
+    e = vec(table, "hat") - vec(table, "fd")
+    p = table[["x", "y"]].to_numpy(dtype=np.float64)
+    d = (p - table[["x_prev", "y_prev"]].to_numpy(dtype=np.float64)) / dt**2
+
+    def fit(*basis):
+        A = np.stack([b.ravel() for b in basis], axis=1)
+        coef, *_ = np.linalg.lstsq(A, e.ravel(), rcond=None)
+        resid = e.ravel() - A @ coef
+        return coef, 1.0 - np.sum(resid**2) / np.sum(e.ravel() ** 2)
+
+    (c_d, c_p), r2_both = fit(d, p)
+    (c_d_only,), r2_d = fit(d)
+    (c_p_only,), r2_p = fit(p)
+    return {
+        "coef_step": float(c_d), "coef_position": float(c_p),
+        "explained_by_step_and_position": float(r2_both),
+        "explained_by_step_only": float(r2_d), "coef_step_only": float(c_d_only),
+        "explained_by_position_only": float(r2_p), "coef_position_only": float(c_p_only),
+        "rms_error": float(np.sqrt(np.mean(np.sum(e**2, axis=1)))),
+        "rms_a_fd": float(np.sqrt(np.mean(np.sum(vec(table, "fd") ** 2, axis=1)))),
+    }
+
+
+def noisy_truth_table(traj: np.ndarray, model_table: pd.DataFrame, edges: np.ndarray,
+                      seed: int, dt: float = DT, t_min: int = 20) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Noisy-truth control matched to one model's position error.
+
+    The "prediction" is the true next position plus independent Gaussian noise.
+    In each radius bin the noise standard deviation equals the
+    root-mean-square of that model's per-coordinate position error over the
+    rows with t >= t_min in the bin. Returns (table, per-bin sigma table).
+    """
+    traj = np.asarray(traj)
+    t_index = np.arange(1, traj.shape[1] - 1)
+    truth = truth_table(traj, dt, t_index)
+    if len(truth) != len(model_table) or not np.array_equal(truth["t"], model_table["t"]):
+        raise ValueError("model table and truth table are not row-aligned")
+
+    err = model_table[["x_pred", "y_pred"]].to_numpy() - model_table[["x_next", "y_next"]].to_numpy()
+    bins = radius_bin(model_table["r"].to_numpy(), edges)
+    primary = model_table["t"].to_numpy() >= t_min
+    sigma = np.zeros(len(edges) - 1)
+    for b in range(len(edges) - 1):
+        m = primary & (bins == b)
+        sigma[b] = np.sqrt(np.mean(err[m] ** 2)) if m.any() else np.nan
+    sigma = np.where(np.isfinite(sigma), sigma, np.nanmean(sigma))
+
+    rng = np.random.default_rng(seed)
+    noise = rng.standard_normal(err.shape) * sigma[bins][:, None]
+    pred = truth[["x_next", "y_next"]].to_numpy() + noise
+    n_orbits = traj.shape[0]
+    table = table_from_predictions(traj, pred.reshape(n_orbits, len(t_index), 2), t_index, dt)
+    sigma_table = pd.DataFrame({"bin": np.arange(len(sigma)), "r_lo": edges[:-1], "r_hi": edges[1:],
+                                "sigma_per_coordinate": sigma})
+    return table, sigma_table
+
+
 # ---------------------------------------------------------------------------
 # Storage (tables are large; they live in the gitignored data/ folder)
 # ---------------------------------------------------------------------------

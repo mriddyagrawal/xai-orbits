@@ -112,3 +112,15 @@ def test_simplified_rounds_and_survives_big_expressions():
     text = grading.simplified("-0.9997301 / (sqrt(y**2 + x**2) * (x + (y**2 / x)))")
     f = grading.make_callable(text)
     assert f(np.array([1.0]), np.array([1.0]))[0] == pytest.approx(-1 / 2**1.5, rel=1e-3)
+
+
+def test_quick_checks_on_exact_laws():
+    x, y, _ = _rows()
+    newton = grading.quick_checks(x, y, grading.NEWTON_FORMULA(x, y))
+    assert newton["loglog_slope"] == pytest.approx(-2.0)
+    assert newton["mean_cosine"] == pytest.approx(1.0)
+    assert newton["slope_is_inverse_square"]
+    hooke = grading.quick_checks(x, y, np.stack([-24.5 * x, -24.5 * y], axis=1))
+    assert hooke["loglog_slope"] == pytest.approx(1.0)
+    assert hooke["mean_cosine"] == pytest.approx(1.0)
+    assert not hooke["slope_is_inverse_square"]

@@ -188,11 +188,13 @@ class Samples:
     held_orbits: np.ndarray
 
 
-def build_samples(table: pd.DataFrame, n_orbits: int | None = None) -> Samples:
+def build_samples(table: pd.DataFrame, n_orbits: int | None = None,
+                  t_min: int | None = None) -> Samples:
     """Fit and grading samples of a data set, from any subject's readout table.
 
     Uses only orbit, t, r and the true-orbit accelerations, so the result does
-    not depend on which subject's table is passed.
+    not depend on which subject's table is passed. ``t_min`` defaults to the
+    pre-registered primary rows (t >= 20); pass 1 for the all-t variant.
     """
     from xai_orbits import sampling
     from xai_orbits.grading import resolved_bins
@@ -200,7 +202,7 @@ def build_samples(table: pd.DataFrame, n_orbits: int | None = None) -> Samples:
 
     orbit = table["orbit"].to_numpy()
     r = table["r"].to_numpy()
-    primary = table["t"].to_numpy() >= sampling.T_MIN_PRIMARY
+    primary = table["t"].to_numpy() >= (sampling.T_MIN_PRIMARY if t_min is None else t_min)
     n_orbits = int(orbit.max()) + 1 if n_orbits is None else n_orbits
     fit_orbits, held_orbits = sampling.orbit_split(n_orbits)
     edges = sampling.log_radius_edges(r[primary])
