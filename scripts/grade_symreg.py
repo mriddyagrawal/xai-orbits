@@ -233,7 +233,9 @@ def main() -> None:
                 else:
                     g_rows, g_form = grade(subject, source, formula_of(run), table, meta)
                 if d == IN_RANGE and dataset == IN_RANGE and len(run["search_seeds"]) > 1:
-                    for seed in run["search_seeds"]:
+                    finished = sorted({r["seed"] for r in run["per_seed"]["ax"]}
+                                      & {r["seed"] for r in run["per_seed"]["ay"]})
+                    for seed in finished:
                         grade(subject, f"{source}:seed{seed}", formula_of(run, seed), table, meta)
 
                 if "grade" not in g_rows:

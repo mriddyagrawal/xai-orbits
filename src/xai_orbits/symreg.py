@@ -314,21 +314,25 @@ def run_task(task: dict, data_dir: str, task_dir: str, scratch_dir: str) -> dict
 def collect_run(subject: str, dataset: str, library: str, protocol: str, task_dir: Path) -> dict | None:
     """Merge the searches of one run and apply the seed selection.
 
-    Returns None if any search of the run is missing. Otherwise a dict with the
-    chosen formula per component (lowest chosen-formula loss across seeds), the
-    per-seed choices, and the merged hall of fame as a DataFrame.
+    Returns None if a component has no finished search. Otherwise a dict with
+    the chosen formula per component (lowest chosen-formula loss across the
+    finished seeds), the per-seed choices, the merged hall of fame as a
+    DataFrame, and ``missing_searches``: seeds whose search did not finish
+    (for example because the Julia backend crashed twice).
     """
     import json
 
     proto = PROTOCOLS[protocol]
     per_seed: dict[str, list[dict]] = {c: [] for c in COMPONENTS}
     hof_frames = []
+    missing = []
     for c in COMPONENTS:
         for seed in proto.seeds:
             path = task_path({"subject": subject, "dataset": dataset, "library": library,
                               "protocol": protocol, "component": c, "seed": seed}, task_dir)
             if not path.exists():
-                return None
+                missing.append({"component": c, "seed": seed})
+                continue
             rec = json.loads(path.read_text())
             per_seed[c].append(rec)
             hof = pd.DataFrame(rec["hall_of_fame"])
@@ -337,6 +341,8 @@ def collect_run(subject: str, dataset: str, library: str, protocol: str, task_di
             hof["chosen_in_seed"] = hof.index == rec["chosen_index"]
             hof_frames.append(hof)
 
+    if any(len(per_seed[c]) == 0 for c in COMPONENTS):
+        return None
     chosen = {}
     for c in COMPONENTS:
         best = min(per_seed[c], key=lambda rec: rec["chosen_loss"])
@@ -347,6 +353,7 @@ def collect_run(subject: str, dataset: str, library: str, protocol: str, task_di
     return {
         "subject": subject, "dataset": dataset, "library": library, "protocol": protocol,
         "weighted": proto.weighted, "niterations": proto.niterations, "search_seeds": list(proto.seeds),
+        "missing_searches": missing,
         "resolved_only": proto.resolved_only,
         "n_fit_rows": per_seed["ax"][0]["n_fit_rows"],
         "settings": per_seed["ax"][0]["settings"],

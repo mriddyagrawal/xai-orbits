@@ -27,6 +27,7 @@ else
   done
 fi
 
-echo "== phase 4 (if time): noisy-truth controls for seeds 2 and 3 =="
-$RUN --dataset in_range_test --subjects noisy_ctx2_seed2 noisy_ctx2_seed3 noisy_ctx100_seed2 noisy_ctx100_seed3
+# Phase 4 (noisy-truth controls for seeds 2 and 3) was planned "only if time
+# is left" and was not run. To run it:
+#   $RUN --dataset in_range_test --subjects noisy_ctx2_seed2 noisy_ctx2_seed3 noisy_ctx100_seed2 noisy_ctx100_seed3
 echo "== all phases done =="
