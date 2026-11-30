@@ -1,0 +1,94 @@
+{
+  "subject": "ctx100_rand1",
+  "dataset": "in_range_test",
+  "library": "A",
+  "protocol": "weighted",
+  "weighted": true,
+  "niterations": 400,
+  "search_seeds": [
+    0,
+    1,
+    2
+  ],
+  "missing_searches": [],
+  "resolved_only": false,
+  "n_fit_rows": 4023,
+  "settings": {
+    "niterations": 400,
+    "maxsize": 30,
+    "model_selection": "best",
+    "deterministic": true,
+    "parallelism": "serial",
+    "batching": false,
+    "precision": 32,
+    "populations": 31,
+    "population_size": 27,
+    "ncycles_per_iteration": 380
+  },
+  "pysr_version": "2.7.3",
+  "total_seconds": 1887.0,
+  "chosen": {
+    "ax": {
+      "seed": 1,
+      "equation": "(x * -26.706322) + ((y - x) / (square(x) + square(y)))",
+      "sympy": "x*(-26.706322) + (-x + y)/(x**2 + y**2)",
+      "loss": 18.93405,
+      "complexity": 13
+    },
+    "ay": {
+      "seed": 0,
+      "equation": "(x / (-0.052617818 - square(square(x)))) - (y / 0.03972245)",
+      "sympy": "x/(-x**4 - 0.052617818) - y/0.03972245",
+      "loss": 20.986658,
+      "complexity": 11
+    }
+  },
+  "per_seed": {
+    "ax": [
+      {
+        "seed": 0,
+        "equation": "((y - x) / (square(y) + square(x))) - (x / 0.03744108)",
+        "sympy": "-x/0.03744108 + (-x + y)/(x**2 + y**2)",
+        "loss": 18.934052,
+        "complexity": 13
+      },
+      {
+        "seed": 1,
+        "equation": "(x * -26.706322) + ((y - x) / (square(x) + square(y)))",
+        "sympy": "x*(-26.706322) + (-x + y)/(x**2 + y**2)",
+        "loss": 18.93405,
+        "complexity": 13
+      },
+      {
+        "seed": 2,
+        "equation": "(x * -26.706465) + ((y - x) / (square(x) + square(y)))",
+        "sympy": "x*(-26.706465) + (-x + y)/(x**2 + y**2)",
+        "loss": 18.93405,
+        "complexity": 13
+      }
+    ],
+    "ay": [
+      {
+        "seed": 0,
+        "equation": "(x / (-0.052617818 - square(square(x)))) - (y / 0.03972245)",
+        "sympy": "x/(-x**4 - 0.052617818) - y/0.03972245",
+        "loss": 20.986658,
+        "complexity": 11
+      },
+      {
+        "seed": 1,
+        "equation": "((0.11178547 / (x + (0.105700895 / x))) + y) * -25.571735",
+        "sympy": "(y + 0.11178547/(x + 0.105700895/x))*(-25.571735)",
+        "loss": 21.140728,
+        "complexity": 11
+      },
+      {
+        "seed": 2,
+        "equation": "(-2.8570964 / ((0.10566486 / x) + x)) + (y * -25.573645)",
+        "sympy": "y*(-25.573645) - 2.8570964/(x + 0.10566486/x)",
+        "loss": 21.140728,
+        "complexity": 11
+      }
+    ]
+  }
+}

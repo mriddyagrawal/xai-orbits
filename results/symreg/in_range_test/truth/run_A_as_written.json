@@ -1,0 +1,64 @@
+{
+  "subject": "truth",
+  "dataset": "in_range_test",
+  "library": "A",
+  "protocol": "as_written",
+  "weighted": false,
+  "niterations": 100,
+  "search_seeds": [
+    0
+  ],
+  "missing_searches": [],
+  "resolved_only": false,
+  "n_fit_rows": 4023,
+  "settings": {
+    "niterations": 100,
+    "maxsize": 30,
+    "model_selection": "best",
+    "deterministic": true,
+    "parallelism": "serial",
+    "batching": false,
+    "precision": 32,
+    "populations": 31,
+    "population_size": 27,
+    "ncycles_per_iteration": 380
+  },
+  "pysr_version": "2.7.3",
+  "total_seconds": 138.6,
+  "chosen": {
+    "ax": {
+      "seed": 0,
+      "equation": "(x / (square(x) + square(y))) / -0.44322705",
+      "sympy": "x/((-0.44322705)*(x**2 + y**2))",
+      "loss": 1.7965897,
+      "complexity": 9
+    },
+    "ay": {
+      "seed": 0,
+      "equation": "(y * 2.159032) / ((0.0039232266 - square(x)) - square(y))",
+      "sympy": "y*2.159032/(-x**2 - y**2 + 0.0039232266)",
+      "loss": 2.0966148,
+      "complexity": 11
+    }
+  },
+  "per_seed": {
+    "ax": [
+      {
+        "seed": 0,
+        "equation": "(x / (square(x) + square(y))) / -0.44322705",
+        "sympy": "x/((-0.44322705)*(x**2 + y**2))",
+        "loss": 1.7965897,
+        "complexity": 9
+      }
+    ],
+    "ay": [
+      {
+        "seed": 0,
+        "equation": "(y * 2.159032) / ((0.0039232266 - square(x)) - square(y))",
+        "sympy": "y*2.159032/(-x**2 - y**2 + 0.0039232266)",
+        "loss": 2.0966148,
+        "complexity": 11
+      }
+    ]
+  }
+}
