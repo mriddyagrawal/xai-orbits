@@ -136,7 +136,17 @@ so round two itself (`scripts/run_round2.sh`) was not run.
   > results/round2/pilot/tables.md
 ```
 
-## 11. Grade everything, update the manifest, draw the figures
+## 11. Second exploratory run [X2] (about 12 minutes)
+
+Recorded in `PREREGISTRATION.md`, section 14, before it was run.
+
+```bash
+sh scripts/run_exploratory2.sh
+```
+
+Writes `results/exploratory2/`.
+
+## 12. Grade everything, update the manifest, draw the figures
 
 ```bash
 .venv/bin/python scripts/grade_symreg.py

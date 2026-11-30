@@ -16,6 +16,7 @@ in `results/`. Nothing was rerun or re-graded for this version.
 | **[R1]** | Round one: pre-registered before any model existed ([`PREREGISTRATION.md`](PREREGISTRATION.md)). The main result. | Confirmatory |
 | **[X]** | Exploratory: three 2-step models trained without input noise, added after round one's results were known. | Suggestive only |
 | **[P]** | Round-two pilot: a second test was pre-registered ([`PREREGISTRATION_ROUND2.md`](PREREGISTRATION_ROUND2.md)), piloted on the exploratory models, and dropped under its own go rule. No round-two model was trained. | Suggestive only |
+| **[X2]** | Second exploratory run, after everything above was known: the same noise-free models, with the search weighted by each model's own error variance (`PREREGISTRATION.md`, section 14). | Suggestive only |
 
 ## The result in one paragraph
 
@@ -303,7 +304,77 @@ The first condition was met and the second was not, so round two was not run.
   bias beat Newton's law slightly on the search's own loss.
 
 So "Learned but hidden" was found twice, under two search protocols, with a
-cause that belongs to the explanation method.
+cause that belongs to the explanation method. A third weighting follows.
+
+### Weighting by the model's own error does not surface the law either [X2]
+
+Exploratory, run after everything above was known, and it changes no
+registered verdict. The pilot suggested that relative-error weights give the
+noisy outer radii too much say. This run replaces them with a
+statistically motivated weight and changes nothing else: same three
+noise-free models, library A, 400 iterations, best of three searches, fitted
+on the resolved radii, graded by the round-two rules.
+
+**The weights.** Each row is weighted by 1 / (variance, in its radius bin, of
+the model's implied-acceleration error), where that error is the model's
+position prediction error against the observed next position, divided by
+Δt², taken over the fit orbits only. Newton's law is not used. (That error is
+algebraically â − a_FD, since a_FD is built from the observed next position.)
+The truth control has no prediction error, so it is run with uniform weights.
+These weights turn out nearly flat: 0.15 to 1.9 across the resolved bins,
+against 0.01 to 3.3 for the pilot's relative-error weights.
+
+| Subject | Weights | Faithful (R²) | Cosine | p (1.95–2.05) | k | Correct | Outcome | p in the pilot |
+|---|---|---|---:|---:|---:|---|---|---:|
+| truth control | uniform | yes (0.995) | 0.997 | 2.037 | 0.985 | **no** | best case fails | 1.998 (Correct) |
+| no noise, seed 1 | error variance | yes (0.992) | 1.000 | 2.118 | 0.985 | no | Learned but hidden | 1.834 |
+| no noise, seed 2 | error variance | yes (0.991) | 0.999 | 2.072 | 0.986 | no | Learned but hidden | 1.846 |
+| no noise, seed 3 | error variance | no (0.989) | 0.948 | 2.107 | 0.954 | no | Learned but hidden | 2.086 |
+
+All 24 searches finished in 12 minutes; the 45-minute limit cut nothing.
+
+- **The outcome does not change.** All three models are Learned and none of
+  their formulas is Correct. Two are now Faithful. The exponents overshoot
+  (2.07 to 2.12) where under relative-error weights they undershot.
+- **Uniform weights break the instrument that relative-error weights had
+  fixed.** On the true orbits the search returns rational forms such as
+  −y / (0.442·(r² + 0.644)² − 0.226), not Newton's law, and fails the
+  direction test (0.997 against 0.999). By the ceiling rule the correctness
+  test is therefore uninformative in this run.
+- **Here the failure is in the search, not in the loss.** Under the weights
+  each search actually used, Newton's law has a *lower* loss than the formula
+  the search returned, in 6 of 8 components (diagnostic computed after seeing
+  the results; Newton's law is used only to diagnose):
+
+  | Subject | Component | Loss of the returned formula | Loss of Newton's law | Newton's law is the better fit |
+  |---|---|---:|---:|---|
+  | truth control | a_x | 0.00657 | 0.00641 | yes |
+  | truth control | a_y | 0.00554 | 0.00519 | yes |
+  | no noise, seed 1 | a_x | 0.00519 | 0.00470 | yes |
+  | no noise, seed 1 | a_y | 0.00459 | 0.00431 | yes |
+  | no noise, seed 2 | a_x | 0.00539 | 0.00479 | yes |
+  | no noise, seed 2 | a_y | 0.00402 | 0.00402 | the search returned it: −0.9998·y / r³ |
+  | no noise, seed 3 | a_x | 0.00560 | 0.00978 | no |
+  | no noise, seed 3 | a_y | 0.00588 | 0.00556 | yes |
+
+  The search stopped at formulas that are both worse and more complicated than
+  the law. One search of 24 found the law exactly.
+- **Why, most likely.** With nearly flat weights the loss is again decided by
+  the inner radii, where accelerations are largest, as with PySR's default
+  loss. The synthetic benchmark had already shown that under such a loss a
+  400-iteration search finds an exact inverse-square law for 1 seed in 5.
+  Relative-error weights make the law easier to *find* (4 in 5) and, on a
+  model with a small bias at large radii, harder to *prefer*.
+- **So the law can be hidden in two different ways.** With relative-error
+  weights the loss itself prefers another formula [P]. With error-variance
+  weights the loss prefers the law and the search does not reach it [X2].
+  Both are properties of the explanation method. Neither is a property of
+  the model, which follows the law at R² 0.99 in all cases.
+- The returned rational forms have poles inside r < 0.46. They mean nothing
+  outside the radii they were fitted on.
+
+Files: `results/exploratory2/` (formulas, verdicts, the weights per bin, and
+the loss diagnostic).
 
 ## 5.5 What it means for the four outcomes
 
@@ -335,7 +406,7 @@ Two of these sit near a border, and the paper should say so:
 | Cell | What we expected there | What landed there | Evidence |
 |---|---|---|---|
 | Discovery works | 2-step × symbolic regression | only the truth control (true orbits) | [R1] on ood_wide; [P] on all sets |
-| Learned but hidden | 100-step × probes | the noise-free 2-step models × symbolic regression, three seeds, two protocols | [X], [P] |
+| Learned but hidden | 100-step × probes | the noise-free 2-step models × symbolic regression, three seeds, three weightings of the search | [X], [P], [X2] |
 | Explanation unfaithful | in-range formula used out of range | noise-free seed 1 on ood_wide (0.996 against the world, 0.001 against the model); 2-step × probes under the paper's protocol | [X]; [R1] |
 | Never learned | untrained controls | the untrained controls and all four main pairings | [R1] |
 
@@ -364,8 +435,9 @@ exactly, with this much position error, would land in the same cell.
 - The explanation method has priors: the search as first planned returns a 1/r
   form even from the true orbits. [R1]
 - A model can follow the law at R² 0.99 while the search returns something
-  else, because of how the search weighs error across radii. [X], [P]: three
-  seeds, two protocols, cause identified.
+  else. [X], [P], [X2]: three seeds, three weightings. Under one weighting the
+  loss prefers another formula; under another the loss prefers the law and
+  the search misses it.
 - Each null comes with a control that says why.
 
 **Weak. These need their caveats.**
@@ -437,6 +509,8 @@ and `PREREGISTRATION_ROUND2.md` (section 12):
    decision. No threshold was changed at any point.
 5. The noise-free models were added after results and are exploratory.
 6. Round two was pre-registered, piloted and dropped under its go rule.
+   A second exploratory run [X2] followed it (`PREREGISTRATION.md`,
+   section 14).
 7. One search crashed the Julia backend; the affected searches were rerun in
    separate processes. Searches are deterministic.
 
@@ -447,5 +521,6 @@ and `PREREGISTRATION_ROUND2.md` (section 12):
 | [`RESULTS.md`](RESULTS.md) | the full record, with every table the numbers above come from |
 | `results/tables.md` | all round-one and exploratory tables |
 | `results/round2/pilot/tables.md` | the round-two pilot tables |
+| `results/exploratory2/` | the [X2] run: formulas, verdicts, weights per bin, loss diagnostic |
 | `figures/` | figures 1 to 5 |
 | [`REPRODUCE.md`](REPRODUCE.md) | the commands, in order |
