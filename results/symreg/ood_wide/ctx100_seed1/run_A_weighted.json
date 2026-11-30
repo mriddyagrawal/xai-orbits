@@ -1,0 +1,94 @@
+{
+  "subject": "ctx100_seed1",
+  "dataset": "ood_wide",
+  "library": "A",
+  "protocol": "weighted",
+  "weighted": true,
+  "niterations": 400,
+  "search_seeds": [
+    0,
+    1,
+    2
+  ],
+  "missing_searches": [],
+  "resolved_only": false,
+  "n_fit_rows": 3371,
+  "settings": {
+    "niterations": 400,
+    "maxsize": 30,
+    "model_selection": "best",
+    "deterministic": true,
+    "parallelism": "serial",
+    "batching": false,
+    "precision": 32,
+    "populations": 31,
+    "population_size": 27,
+    "ncycles_per_iteration": 380
+  },
+  "pysr_version": "2.7.3",
+  "total_seconds": 2095.6,
+  "chosen": {
+    "ax": {
+      "seed": 1,
+      "equation": "((cube(x) - y) + (x * (square(y) + -1.6203465))) * -0.24315688",
+      "sympy": "(x**3 + x*(y**2 - 1.6203465) - y)*(-0.24315688)",
+      "loss": 0.46698722,
+      "complexity": 13
+    },
+    "ay": {
+      "seed": 0,
+      "equation": "(x + ((square((square(x) + square(y)) + (6.3673 / (square(x) + square(y)))) * y) * 0.04105224)) * -0.3390381",
+      "sympy": "(x + (x**2 + y**2 + 6.3673/(x**2 + y**2))**2*y*0.04105224)*(-0.3390381)",
+      "loss": 0.33178428,
+      "complexity": 22
+    }
+  },
+  "per_seed": {
+    "ax": [
+      {
+        "seed": 0,
+        "equation": "((square(y) + 3.2168405) * (cube(x) - y)) * -0.045059156",
+        "sympy": "(y**2 + 3.2168405)*(x**3 - y)*(-0.045059156)",
+        "loss": 0.47879732,
+        "complexity": 11
+      },
+      {
+        "seed": 1,
+        "equation": "((cube(x) - y) + (x * (square(y) + -1.6203465))) * -0.24315688",
+        "sympy": "(x**3 + x*(y**2 - 1.6203465) - y)*(-0.24315688)",
+        "loss": 0.46698722,
+        "complexity": 13
+      },
+      {
+        "seed": 2,
+        "equation": "(y - cube(x)) * ((-3.216993 - square(y)) * -0.045056913)",
+        "sympy": "(-x**3 + y)*(-y**2 - 3.216993)*(-0.045056913)",
+        "loss": 0.47879732,
+        "complexity": 11
+      }
+    ],
+    "ay": [
+      {
+        "seed": 0,
+        "equation": "(x + ((square((square(x) + square(y)) + (6.3673 / (square(x) + square(y)))) * y) * 0.04105224)) * -0.3390381",
+        "sympy": "(x + (x**2 + y**2 + 6.3673/(x**2 + y**2))**2*y*0.04105224)*(-0.3390381)",
+        "loss": 0.33178428,
+        "complexity": 22
+      },
+      {
+        "seed": 1,
+        "equation": "((y * -0.013782727) * (square(square(y) + square(x)) + 17.85171)) + (x * -0.33855313)",
+        "sympy": "x*(-0.33855313) + y*(-0.013782727)*((x**2 + y**2)**2 + 17.85171)",
+        "loss": 0.37958774,
+        "complexity": 16
+      },
+      {
+        "seed": 2,
+        "equation": "(x + (square(((square(y) + square(x)) * 0.20241238) + (1.288869 / (square(y) + square(x)))) * y)) * -0.33952782",
+        "sympy": "(x + y*((x**2 + y**2)*0.20241238 + 1.288869/(x**2 + y**2))**2)*(-0.33952782)",
+        "loss": 0.33178478,
+        "complexity": 22
+      }
+    ]
+  }
+}
