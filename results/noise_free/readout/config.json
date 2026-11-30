@@ -1,0 +1,33 @@
+{
+  "dt": 0.20202020202020202,
+  "contexts": [
+    2
+  ],
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "sets": [
+    "in_range_test",
+    "ood_wide",
+    "ood_tight",
+    "ood_ecc"
+  ],
+  "t_min_primary": 20,
+  "split_seed": 0,
+  "sample_seed": 0,
+  "n_radius_bins": 10,
+  "per_bin": 500,
+  "resolved_gap": 0.05,
+  "noise_seed": "5000 + 10 * context + model seed",
+  "inputs": "clean (noise-free) true positions",
+  "upstream_commit": "d1e37bd3597ae507b1726e10d9b40ff942606ab3",
+  "row_selections": {
+    "grade": "held-out orbits, t >= 20, up to 500 rows per radius bin (pre-registered grading sample)",
+    "grade_resolved": "grading sample restricted to resolved radius bins",
+    "held_primary": "held-out orbits, t >= 20, every row",
+    "grade_all_t": "held-out orbits, all t, up to 500 rows per radius bin",
+    "held_all_t": "held-out orbits, all t, every row"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "probe": "RidgeCV on standardized activations, alpha per target",
+  "alphas": [
+    1e-06,
+    1e-05,
+    0.0001,
+    0.001,
+    0.01,
+    0.1,
+    1.0,
+    10.0,
+    100.0,
+    1000.0
+  ],
+  "pools": {
+    "in_range_test": "1,000 fresh orbits, 700 fit / 300 held out, split by orbit",
+    "upstream_test_10k": "upstream test split (orbits 10,000-19,999 of the training file), 7,000 / 3,000, 100-step models, last token only"
+  },
+  "site_selection": "fit on 80% of the fit orbits, choose the site with the best R^2 on the other 20%",
+  "split_seed": 0,
+  "control_seed": 0,
+  "primary_mode": {
+    "context<100": "last_token (every window, t = 1..98)",
+    "context>=100": "last_token_t98 (position 98 of the 99-point input)"
+  },
+  "sites": [
+    "input_embed",
+    "after_pos_emb",
+    "block_0_attn_output",
+    "block_0_after_attn_merge",
+    "block_0_mlp_output",
+    "block_0_after_mlp_merge",
+    "block_0_mlp_hidden",
+    "block_1_attn_output",
+    "block_1_after_attn_merge",
+    "block_1_mlp_output",
+    "block_1_after_mlp_merge",
+    "block_1_mlp_hidden",
+    "after_ln_f"
+  ],
+  "upstream_commit": "d1e37bd3597ae507b1726e10d9b40ff942606ab3"
+}

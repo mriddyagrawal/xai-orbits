@@ -39,8 +39,9 @@ def probe_one(job: dict):
 
     torch.set_num_threads(1)
     context, seed, trained, pool = job["context"], job["seed"], job["trained"], job["pool"]
-    subject = T.model_id(context, seed, trained)
-    model, _ = T.load_model(T.checkpoint_path(context, seed, trained, Path(job["checkpoint_dir"])))
+    tag = job.get("tag", "")
+    subject = T.model_id(context, seed, trained) + tag
+    model, _ = T.load_model(Path(job["checkpoint_dir"]) / f"{subject}.pt")
 
     if pool == "in_range_test":
         traj, params = data.load_test_set(pool, Path(job["data_dir"]))
@@ -71,7 +72,7 @@ def probe_one(job: dict):
             frame.insert(0, "pool", pool)
             frame.insert(0, "seed", seed)
             frame.insert(0, "context", context)
-            frame.insert(0, "kind", "trained" if trained else "random")
+            frame.insert(0, "kind", ("noise_free" if tag == "_nf" else "trained") if trained else "random")
             frame.insert(0, "subject", subject)
         per_site.append(tab)
         best.append(bl)
@@ -108,12 +109,13 @@ def main() -> None:
     parser.add_argument("--checkpoint-dir", type=Path, default=CHECKPOINT_DIR)
     parser.add_argument("--out", type=Path, default=RESULTS_DIR / "probes")
     parser.add_argument("--skip-upstream-pool", action="store_true")
+    parser.add_argument("--tag", default="", help="model variant suffix, e.g. _nf; probes only those trained models")
     args = parser.parse_args()
 
     base = {"data_dir": str(args.data_dir), "checkpoint_dir": str(args.checkpoint_dir)}
-    jobs = [{**base, "context": c, "seed": s, "trained": trained, "pool": "in_range_test"}
-            for trained in (True, False) for c in args.contexts for s in args.seeds]
-    if not args.skip_upstream_pool:
+    jobs = [{**base, "context": c, "seed": s, "trained": trained, "pool": "in_range_test", "tag": args.tag}
+            for trained in ((True,) if args.tag else (True, False)) for c in args.contexts for s in args.seeds]
+    if not args.skip_upstream_pool and not args.tag:
         jobs += [{**base, "context": c, "seed": s, "trained": True, "pool": "upstream_test_10k"}
                  for c in args.contexts if c >= NUM_POINTS for s in args.seeds]
 
@@ -128,7 +130,7 @@ def main() -> None:
     upstream = upstream_numbers(RESULTS_DIR / "training")
     upstream.to_csv(args.out / "upstream_in_training.csv", index=False)
 
-    primary = best[(best.kind == "trained") & (best.pool == "in_range_test") & best.primary]
+    primary = best[(best.kind != "random") & (best.pool == "in_range_test") & best.primary]
     check = probes.reproduction_check(primary)
     check["per_seed"] = {
         f"ctx{c}": {t: [float(v) for v in primary[(primary.context == c) & (primary.target == t)]
