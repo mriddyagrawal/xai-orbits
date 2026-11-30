@@ -1,0 +1,8 @@
+library,weighting,niterations,noise,runs,recovered,mean_seconds
+A,binned,100,0.01,5,1,85.28
+A,binned,400,0.01,5,4,306.58000000000004
+A,none,100,0.0,1,0,109.8
+A,none,100,0.01,3,1,108.43333333333334
+A,none,400,0.01,5,1,317.8
+B,binned,400,0.01,1,0,1124.1
+B,none,100,0.01,1,0,824.3

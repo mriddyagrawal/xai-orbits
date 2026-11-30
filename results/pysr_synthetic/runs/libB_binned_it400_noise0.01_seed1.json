@@ -1,0 +1,207 @@
+{
+  "library": "B",
+  "weighting": "binned",
+  "niterations": 400,
+  "noise": 0.01,
+  "seed": 1,
+  "run_id": "libB_binned_it400_noise0.01_seed1",
+  "n_points": 5000,
+  "seconds": 1124.1,
+  "chosen_complexity": 29,
+  "chosen_loss": 1.137089e-05,
+  "max_rel_error_on_grid": Infinity,
+  "median_rel_error_on_grid": 0.003628163548128053,
+  "recovered": false,
+  "chosen_equation": "sin(sin(sin(sin(sin((y * -0.112437926) / x) / 0.4041892) / 0.5098888)) / 0.73999625) / ((abs(x / 1.3610443) + (square(y) / abs(x))) * y)",
+  "chosen_simplified": "-sin(1.351*sin(sin(1.961*sin(2.474*sin(0.1124*y/x)))))*Abs(x)/(y*(0.7347*x**2 + y**2))",
+  "settings": {
+    "niterations": 400,
+    "maxsize": 30,
+    "model_selection": "best",
+    "deterministic": true,
+    "parallelism": "serial",
+    "batching": false,
+    "precision": 32,
+    "populations": 31,
+    "population_size": 27,
+    "ncycles_per_iteration": 380
+  },
+  "pysr_version": "2.7.3",
+  "hall_of_fame": [
+    {
+      "complexity": 1,
+      "loss": 0.050235838,
+      "score": 0.0,
+      "equation": "0.004172624",
+      "sympy_format": "0.00417262400000000"
+    },
+    {
+      "complexity": 3,
+      "loss": 0.040971875,
+      "score": 0.10192141033300409,
+      "equation": "x * -0.047862522",
+      "sympy_format": "x*(-0.047862522)"
+    },
+    {
+      "complexity": 4,
+      "loss": 0.039894626,
+      "score": 0.026644227597674017,
+      "equation": "sin(x) * -0.14950815",
+      "sympy_format": "sin(x)*(-0.14950815)"
+    },
+    {
+      "complexity": 5,
+      "loss": 0.039784744,
+      "score": 0.002758105885058666,
+      "equation": "sin(sin(x)) * -0.17026432",
+      "sympy_format": "sin(sin(x))*(-0.17026432)"
+    },
+    {
+      "complexity": 6,
+      "loss": 0.03857972,
+      "score": 0.03075677241809965,
+      "equation": "sin(x * -0.8216388) * 0.14270215",
+      "sympy_format": "sin(x*(-0.8216388))*0.14270215"
+    },
+    {
+      "complexity": 7,
+      "loss": 0.03845034,
+      "score": 0.0033592112394444113,
+      "equation": "sin(sin(x * -0.82555515)) * 0.16370128",
+      "sympy_format": "sin(sin(x*(-0.82555515)))*0.16370128"
+    },
+    {
+      "complexity": 8,
+      "loss": 0.029551854,
+      "score": 0.2632210555646359,
+      "equation": "(sin(y / x) / y) * -0.35148597",
+      "sympy_format": "sin(y/x)*(-0.35148597)/y"
+    },
+    {
+      "complexity": 9,
+      "loss": 0.024154168,
+      "score": 0.20168952980201088,
+      "equation": "(-0.5585587 / (square(y) + square(x))) * x",
+      "sympy_format": "-0.5585587*x/(x**2 + y**2)"
+    },
+    {
+      "complexity": 10,
+      "loss": 0.017904315,
+      "score": 0.2994152079501261,
+      "equation": "sin(x) / ((square(y) + square(x)) * -0.8803476)",
+      "sympy_format": "sin(x)/(((x**2 + y**2)*(-0.8803476)))"
+    },
+    {
+      "complexity": 11,
+      "loss": 0.007876838,
+      "score": 0.8211151909442881,
+      "equation": "(-0.90656555 / x) / (abs(x) + square(y / x))",
+      "sympy_format": "-0.90656555/(x*(Abs(x) + y**2/x**2))"
+    },
+    {
+      "complexity": 12,
+      "loss": 0.0061989413,
+      "score": 0.23954803489858034,
+      "equation": "(-0.915063 / x) / (cube(abs(y / x)) + abs(x))",
+      "sympy_format": "-0.915063/(x*(Abs(x) + Abs(y/x)**3))"
+    },
+    {
+      "complexity": 14,
+      "loss": 0.0007224601,
+      "score": 1.074735802419854,
+      "equation": "(-0.8231271 / (abs(x * cube(y / x)) + abs(x))) / x",
+      "sympy_format": "-0.8231271/(x*(Abs(x) + Abs(y**3/x**2)))"
+    },
+    {
+      "complexity": 16,
+      "loss": 0.0004023626,
+      "score": 0.29265426071397166,
+      "equation": "(-0.89501625 / x) / (abs((x * cube(y / x)) * 1.36335) + abs(x))",
+      "sympy_format": "-0.89501625/(x*(Abs(x) + 1.36335*Abs(y**3/x**2)))"
+    },
+    {
+      "complexity": 18,
+      "loss": 0.00040113606,
+      "score": 0.0015265003089061488,
+      "equation": "(-0.9003656 / x) / ((abs(x) + 0.0022723086) + abs((cube(y / x) * x) * 1.3666804))",
+      "sympy_format": "-0.9003656/(x*(Abs(x) + 1.3666804*Abs(y**3/x**2) + 0.0022723086))"
+    },
+    {
+      "complexity": 19,
+      "loss": 0.00037267758,
+      "score": 0.07358702244773747,
+      "equation": "sin((y / x) * -0.5204734) / ((abs(x / -2.0064273) + abs(square(y) / x)) * y)",
+      "sympy_format": "sin(y*(-0.5204734)/x)/((y*(0.49839832223176*Abs(x) + Abs(y**2/x))))"
+    },
+    {
+      "complexity": 21,
+      "loss": 0.00022693962,
+      "score": 0.24801482907230155,
+      "equation": "sin(sin(sin((y * -0.41999555) / x) / 0.43166307)) / (y * (abs(square(y) / x) + abs(x)))",
+      "sympy_format": "sin(sin(sin(y*(-0.41999555)/x)/0.43166307))/((y*(Abs(x) + Abs(y**2/x))))"
+    },
+    {
+      "complexity": 22,
+      "loss": 9.133655e-05,
+      "score": 0.9101329548321554,
+      "equation": "sin(sin((-0.25269413 / x) * y) / 0.43564564) / (y * (abs(x / -1.7646298) + abs(square(y) / x)))",
+      "sympy_format": "sin(sin(-0.25269413*y/x)/0.43564564)/((y*(0.566691098608898*Abs(x) + Abs(y**2/x))))"
+    },
+    {
+      "complexity": 23,
+      "loss": 7.45482e-05,
+      "score": 0.20310514002784893,
+      "equation": "sin(sin(sin((-0.23151256 / x) * y)) / 0.3916855) / (y * (abs(square(y) / x) + abs(x / 1.7284551)))",
+      "sympy_format": "sin(sin(sin(-0.23151256*y/x))/0.3916855)/((y*(0.578551331764418*Abs(x) + Abs(y**2/x))))"
+    },
+    {
+      "complexity": 24,
+      "loss": 6.5232685e-05,
+      "score": 0.13348524904716383,
+      "equation": "sin(sin(sin(sin((y * -0.21977788) / x))) / 0.36417636) / ((abs(x / 1.6873536) + abs(square(y) / x)) * y)",
+      "sympy_format": "sin(sin(sin(sin(y*(-0.21977788)/x)))/0.36417636)/((y*(0.592644007752732*Abs(x) + Abs(y**2/x))))"
+    },
+    {
+      "complexity": 25,
+      "loss": 4.196811e-05,
+      "score": 0.4410506028371879,
+      "equation": "sin(sin(sin((y * -0.21184336) / x) / 0.42674303) / 0.7788751) / (((square(y) / abs(x)) + (abs(x) / 1.5917153)) * y)",
+      "sympy_format": "sin(sin(sin(y*(-0.21184336)/x)/0.42674303)/0.7788751)/((y*(y**2/Abs(x) + Abs(x)/1.5917153)))"
+    },
+    {
+      "complexity": 26,
+      "loss": 2.7227736e-05,
+      "score": 0.4326738845282671,
+      "equation": "sin(sin(sin(sin(y * (-0.17166051 / x)) / 0.39935645)) / 0.6521857) / (((abs(x) / 1.5360335) + (square(y) / abs(x))) * y)",
+      "sympy_format": "sin(sin(sin(sin(y*(-0.17166051)/x)/0.39935645))/0.6521857)/((y*(y**2/Abs(x) + Abs(x)/1.5360335)))"
+    },
+    {
+      "complexity": 27,
+      "loss": 1.932552e-05,
+      "score": 0.3428096573758887,
+      "equation": "sin(sin(sin(sin(sin((y / x) * -0.15730108) / 0.39149544))) / 0.58333457) / ((abs(x / 1.4632901) + (square(y) / abs(x))) * y)",
+      "sympy_format": "sin(sin(sin(sin(sin(y*(-0.15730108)/x)/0.39149544)))/0.58333457)/((y*(y**2/Abs(x) + 0.683391488810045*Abs(x))))"
+    },
+    {
+      "complexity": 28,
+      "loss": 1.4990496e-05,
+      "score": 0.25401010196862883,
+      "equation": "sin(sin(sin(sin(y * (-0.14230116 / x)) / 0.4190392) / 0.5554978) / 0.87540054) / (((abs(x) / 1.4408095) + abs(square(y) / x)) * y)",
+      "sympy_format": "sin(sin(sin(sin(y*(-0.14230116)/x)/0.4190392)/0.5554978)/0.87540054)/((y*(Abs(x)/1.4408095 + Abs(y**2/x))))"
+    },
+    {
+      "complexity": 29,
+      "loss": 1.137089e-05,
+      "score": 0.2763598194285308,
+      "equation": "sin(sin(sin(sin(sin((y * -0.112437926) / x) / 0.4041892) / 0.5098888)) / 0.73999625) / ((abs(x / 1.3610443) + (square(y) / abs(x))) * y)",
+      "sympy_format": "sin(sin(sin(sin(sin(y*(-0.112437926)/x)/0.4041892)/0.5098888))/0.73999625)/((y*(y**2/Abs(x) + 0.734729942295045*Abs(x))))"
+    },
+    {
+      "complexity": 30,
+      "loss": 9.472563e-06,
+      "score": 0.1826570661445169,
+      "equation": "sin(sin(sin(sin(sin(sin(y * (-0.10289116 / x)) / 0.42424107) / 0.50619346))) / 0.63586974) / (((abs(x) / 1.3300858) + (square(y) / abs(x))) * y)",
+      "sympy_format": "sin(sin(sin(sin(sin(sin(y*(-0.10289116)/x)/0.42424107)/0.50619346)))/0.63586974)/((y*(y**2/Abs(x) + Abs(x)/1.3300858)))"
+    }
+  ]
+}
