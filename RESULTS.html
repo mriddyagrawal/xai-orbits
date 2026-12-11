@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.37">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>results</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="RESULTS_files/libs/clipboard/clipboard.min.js"></script>
+<script src="RESULTS_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="RESULTS_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="RESULTS_files/libs/quarto-html/popper.min.js"></script>
+<script src="RESULTS_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="RESULTS_files/libs/quarto-html/anchor.min.js"></script>
+<link href="RESULTS_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="RESULTS_files/libs/quarto-html/quarto-syntax-highlighting-7f8f88aac4f3542376d5c11b86a4c14d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="RESULTS_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="RESULTS_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="RESULTS_files/libs/bootstrap/bootstrap-138a6193a3bd40baf1e627da441a4734.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+
+</head>
+
+<body class="fullcontent quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content">
+
+
+
+
+<section id="results-the-orbit-xai-experiment-draft-for-section-5" class="level1">
+<h1>Results: the orbit XAI experiment (draft for Section 5)</h1>
+<p>All numbers come from the files in <code>results/</code>. The full tables are in <a href="results/tables.md"><code>results/tables.md</code></a>; the tables below are the ones the text relies on. Thresholds and definitions are in <a href="PREREGISTRATION.md"><code>PREREGISTRATION.md</code></a>, including its deviations (section 10), amendments (section 11) and the log of the reproduction check (section 12).</p>
+<section id="summary" class="level2">
+<h2 class="anchored" data-anchor-id="summary">Summary</h2>
+<ol type="1">
+<li><strong>The models are the paper’s models, and the paper’s probe result reproduces only under the paper’s protocol.</strong> Upstream’s own in-sample probes give 0.999 for force in the 2-step model and 0.998 for geometry in the 100-step model. Held out by orbit, force drops to 0.94 (F_x) and 0.87 (F_y), below the registered 0.99 bar. Geometry holds at 0.996. The reproduction check therefore failed for force; work continued on Mridul’s decision.</li>
+<li><strong>The probes are not selective.</strong> A wrong 1/r force is decoded better than the true 1/r² force in every model and seed. An untrained 2-step network scores 0.82 for F_x and an untrained 100-step network 0.99 for a.</li>
+<li><strong>Behaviorally, no upstream-recipe model reaches the “learned” bar.</strong> R² between implied and true accelerations is 0.97 for the 100-step models and 0.45 for the 2-step models, the ones the probes call Newtonian.</li>
+<li><strong>The outside view works on perfect data and fails on these models.</strong> Given the true orbits, the search returns a softened inverse-square central force. Given the 2-step models it returns a 1/r force; given the 100-step models, inconsistent steeper forms. H2 is not supported.</li>
+<li><strong>That failure is a measurement failure.</strong> A perfect Newtonian predictor with the 2-step model’s position error is read out as the same 1/r force. The readout multiplies position error by 24.5, and the time step makes the target velocity-dependent inside r ≈ 0.46.</li>
+<li><strong>The search as first planned would have been uninformative.</strong> PySR’s default loss with 100 iterations returns a 1/r force for every subject, including the true orbits.</li>
+<li><strong>An untrained network reads out as a clean, faithful, central force.</strong> It is linear in r, an artifact of the readout. Only the exponent test catches it.</li>
+<li><strong>Out of range everything breaks,</strong> and H3 could not be tested as registered because no formula was faithful in range (a test that, in range, no position-only formula could pass).</li>
+<li><strong>Exploratory, added after results: without training noise the picture changes.</strong> 2-step models trained without input noise pass the “learned” bar (R² 0.993 to 0.999), and for two of three seeds the outside view returns the same inverse-square form as for the true orbits, missing the registered exponent window by 0.002 to 0.003. Out of range one of them shows H3’s pattern cleanly: the formula still describes the world (0.996) and no longer describes the model (0.001).</li>
+</ol>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">5.1 Setup</h2>
+<p><strong>System.</strong> A planet orbiting a fixed sun in 2D with GM = 1. Orbits come from the upstream generator of Liu et al.&nbsp;(2026): 100 points per orbit, starting at perihelion, counter-clockwise. The saved points are Δt = 20/99 ≈ 0.202 time units apart (the upstream code samples with an end-point-inclusive <code>linspace</code>, so the spacing is not the nominal 0.2).</p>
+<p><strong>Models.</strong> Upstream’s transformer (2 layers, 1 head, width 32, about 26,000 parameters) trained by upstream’s own loop for 20,001 steps to predict the next point, with Gaussian noise of scale 0.1 added to the inputs. Two context lengths, 2 and 100 points, three seeds each. Six untrained copies (randomized weights) serve as controls.</p>
+<p><strong>Data.</strong></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 21%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Set</th>
+<th style="text-align: right;">Orbits</th>
+<th>a</th>
+<th>e</th>
+<th>r of rows with t ≥ 20</th>
+<th>Samples per orbital period</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>train (upstream)</td>
+<td style="text-align: right;">20,000</td>
+<td>0.5 to 2.0</td>
+<td>0 to 0.8</td>
+<td>0.10 to 3.57 (all t)</td>
+<td>11 to 88</td>
+</tr>
+<tr class="even">
+<td>in_range_test</td>
+<td style="text-align: right;">1,000</td>
+<td>0.5 to 2.0</td>
+<td>0 to 0.8</td>
+<td>0.12 to 3.49</td>
+<td>11 to 88</td>
+</tr>
+<tr class="odd">
+<td>ood_wide</td>
+<td style="text-align: right;">1,000</td>
+<td>2.0 to 3.5</td>
+<td>0 to 0.8</td>
+<td>0.44 to 6.16</td>
+<td>88 to 204</td>
+</tr>
+<tr class="even">
+<td>ood_tight</td>
+<td style="text-align: right;">1,000</td>
+<td>0.3 to 0.5</td>
+<td>0 to 0.8</td>
+<td>0.07 to 0.89</td>
+<td>5 to 11</td>
+</tr>
+<tr class="odd">
+<td>ood_ecc</td>
+<td style="text-align: right;">1,000</td>
+<td>0.5 to 2.0</td>
+<td>0.8 to 0.95</td>
+<td>0.04 to 3.85</td>
+<td>11 to 88</td>
+</tr>
+</tbody>
+</table>
+<p>Each test set is split once by orbit: 700 orbits to fit explanations and 300 held-out orbits to grade them. Verdicts use rows with t ≥ 20 so that both contexts are graded on identical rows.</p>
+<p><strong>Training outcome.</strong></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 9%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th style="text-align: right;">Minutes</th>
+<th style="text-align: right;">Clean test MSE</th>
+<th style="text-align: right;">50-step rollout error</th>
+<th style="text-align: right;">Upstream’s in-sample probe R²: F_x</th>
+<th style="text-align: right;">F_y</th>
+<th style="text-align: right;">a</th>
+<th style="text-align: right;">LRL_x</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2-step, seed 1</td>
+<td style="text-align: right;">18.5</td>
+<td style="text-align: right;">4.2e-3</td>
+<td style="text-align: right;">1.33</td>
+<td style="text-align: right;">0.998</td>
+<td style="text-align: right;">0.998</td>
+<td style="text-align: right;">0.889</td>
+<td style="text-align: right;">0.983</td>
+</tr>
+<tr class="even">
+<td>2-step, seed 2</td>
+<td style="text-align: right;">18.5</td>
+<td style="text-align: right;">4.3e-3</td>
+<td style="text-align: right;">1.35</td>
+<td style="text-align: right;">0.999</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.929</td>
+<td style="text-align: right;">0.988</td>
+</tr>
+<tr class="odd">
+<td>2-step, seed 3</td>
+<td style="text-align: right;">18.5</td>
+<td style="text-align: right;">4.2e-3</td>
+<td style="text-align: right;">1.40</td>
+<td style="text-align: right;">0.999</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.914</td>
+<td style="text-align: right;">0.983</td>
+</tr>
+<tr class="even">
+<td>100-step, seed 1</td>
+<td style="text-align: right;">24.8</td>
+<td style="text-align: right;">3.3e-4</td>
+<td style="text-align: right;">0.109</td>
+<td style="text-align: right;">0.900</td>
+<td style="text-align: right;">0.920</td>
+<td style="text-align: right;">0.998</td>
+<td style="text-align: right;">0.999</td>
+</tr>
+<tr class="odd">
+<td>100-step, seed 2</td>
+<td style="text-align: right;">25.0</td>
+<td style="text-align: right;">3.3e-4</td>
+<td style="text-align: right;">0.096</td>
+<td style="text-align: right;">0.964</td>
+<td style="text-align: right;">0.968</td>
+<td style="text-align: right;">0.998</td>
+<td style="text-align: right;">0.999</td>
+</tr>
+<tr class="even">
+<td>100-step, seed 3</td>
+<td style="text-align: right;">24.8</td>
+<td style="text-align: right;">3.9e-4</td>
+<td style="text-align: right;">0.105</td>
+<td style="text-align: right;">0.940</td>
+<td style="text-align: right;">0.964</td>
+<td style="text-align: right;">0.997</td>
+<td style="text-align: right;">0.998</td>
+</tr>
+</tbody>
+</table>
+<p>The last four columns are what upstream’s own probe code printed on the final training step (ordinary least squares, fitted and scored on the same 1,000 training windows, last token, best of 13 sites). They match the paper: force at about 0.999 in the 2-step model, geometry at about 0.998 in the 100-step model. So these are the paper’s models.</p>
+</section>
+<section id="explanation-methods" class="level2">
+<h2 class="anchored" data-anchor-id="explanation-methods">5.2 Explanation methods</h2>
+<p><strong>Inside view: linear probes.</strong> Activations are read at the last input token from 13 sites (upstream’s hooks). A ridge probe is fitted on the 700 fit orbits and scored on the 300 held-out orbits. The site is chosen on a validation split inside the fit orbits, never on the held-out orbits. Targets: force (F_x, F_y, |F|) and orbit geometry (a, e, and the two components of the Laplace–Runge–Lenz vector). Controls: force from two wrong laws (1/r and 1/r³), a random smooth function of position, and shuffled labels.</p>
+<p><strong>Outside view: symbolic regression on implied accelerations.</strong> A next-step predictor outputs a position, not a force. From the two latest true positions and the model’s predicted next position, the acceleration the prediction implies is â_t = (p̂<em>{t+1} − 2p_t + p</em>{t−1}) / Δt². PySR then searches for formulas â_x = f_x(x, y) and â_y = f_y(x, y) from the operators +, −, ×, ÷, sqrt, square, cube. No target formula is named. This is form-free and label-free, but it is Newton-framed: choosing to compute an acceleration from positions already presupposes the kind of law being sought.</p>
+<p>Two search protocols were run. The <strong>weighted</strong> protocol carries the verdicts: squared error weighted so that every radius bin counts equally in relative terms, 400 iterations, best of three search seeds. The <strong>as-written</strong> protocol is the one first planned: PySR’s default loss, 100 iterations, one seed. The reason for the change is a synthetic test done before any orbit existed (<code>results/pysr_synthetic/</code>): on exact −x/r³ data, the default loss recovered the law for 1 of 5 search seeds whether run for 100 or 400 iterations, and the weighted loss for 1 of 5 at 100 iterations and 4 of 5 at 400.</p>
+<p><strong>Controls for the outside view,</strong> all through the same pipeline: - <em>Truth:</em> the true orbits themselves (a perfect predictor). - <em>Noisy truth:</em> true next positions plus Gaussian noise matched, per radius bin, to a model’s position error. - <em>Randomized weights:</em> an untrained model. - <em>Newton reference:</em> Newton’s law itself graded like any discovered formula.</p>
+</section>
+<section id="grading" class="level2">
+<h2 class="anchored" data-anchor-id="grading">5.3 Grading</h2>
+<p>Every explanation is graded against the model and against the world.</p>
+<ul>
+<li><strong>The world is a_FD,</strong> the same finite difference applied to the true next position. A perfect predictor would return a_FD, not the analytic −r/r³.</li>
+<li><strong>Learned</strong> (behavior only): R² ≥ 0.99 between â and a_FD.</li>
+<li><strong>Faithful:</strong> R² ≥ 0.99 between the formula and the model’s â.</li>
+<li><strong>Correct</strong> in range: the formula points along −r̂ (mean cosine ≥ 0.999 on a grid), its magnitude falls as r^−p with p in [1.95, 2.05], and its strength k is within 10% of the value fitted to a_FD. Out of range: R² ≥ 0.99 between the in-range formula and a_FD of the out-of-range orbits.</li>
+<li>All three use the held-out orbits’ grading sample (t ≥ 20, up to 500 rows from each of 10 log-spaced radius bins).</li>
+</ul>
+<p><strong>The time step limits what can be graded.</strong> At Δt = 0.202 the finite difference is not the law at small radii, and there it depends on the orbit’s velocity, not only on position:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 17%">
+<col style="width: 17%">
+<col style="width: 17%">
+<col style="width: 23%">
+<col style="width: 23%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Set</th>
+<th>Radius bins where a_FD is within 5% of −r/r³</th>
+<th>Radii kept</th>
+<th style="text-align: right;">Share of t ≥ 20 rows removed</th>
+<th style="text-align: right;">Share of grading sample removed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>in_range_test</td>
+<td>6 of 10</td>
+<td>r ≥ 0.46</td>
+<td style="text-align: right;">2.9%</td>
+<td style="text-align: right;">18.7%</td>
+</tr>
+<tr class="even">
+<td>ood_wide</td>
+<td>9 of 10</td>
+<td>r ≥ 0.57</td>
+<td style="text-align: right;">0.0%</td>
+<td style="text-align: right;">0.1%</td>
+</tr>
+<tr class="odd">
+<td>ood_tight</td>
+<td>3 of 10</td>
+<td>r ≥ 0.41</td>
+<td style="text-align: right;">42.3%</td>
+<td style="text-align: right;">58.9%</td>
+</tr>
+<tr class="even">
+<td>ood_ecc</td>
+<td>4 of 10</td>
+<td>r ≥ 0.61</td>
+<td style="text-align: right;">10.0%</td>
+<td style="text-align: right;">43.5%</td>
+</tr>
+</tbody>
+</table>
+<p>Per the amended pre-registration, this 5% fallback is applied to correctness only, and correctness is reported with and without it. Faithfulness and “learned” always use the full grading sample.</p>
+</section>
+<section id="results" class="level2">
+<h2 class="anchored" data-anchor-id="results">5.4 Results</h2>
+<section id="inside-view-probes-h1" class="level3">
+<h3 class="anchored" data-anchor-id="inside-view-probes-h1">Inside view: probes (H1)</h3>
+<p>Best-layer held-out R², last token. Mean of three seeds, with the range over seeds in brackets. See figure 1.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>F_x</th>
+<th>F_y</th>
+<th>|F|</th>
+<th>a</th>
+<th>e</th>
+<th>LRL_x</th>
+<th>LRL_y</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2-step, trained</td>
+<td>0.943 (0.914–0.982)</td>
+<td>0.868 (0.788–0.941)</td>
+<td>0.973 (0.954–0.995)</td>
+<td>0.876 (0.838–0.904)</td>
+<td>0.671 (0.568–0.762)</td>
+<td>0.956 (0.938–0.977)</td>
+<td>0.956 (0.940–0.977)</td>
+</tr>
+<tr class="even">
+<td>100-step, trained</td>
+<td>0.816 (0.783–0.871)</td>
+<td>0.768 (0.695–0.845)</td>
+<td>0.914 (0.824–0.973)</td>
+<td>0.996 (0.993–0.998)</td>
+<td>0.960 (0.956–0.966)</td>
+<td>0.999 (0.998–0.999)</td>
+<td>0.998 (0.998–0.998)</td>
+</tr>
+<tr class="odd">
+<td>2-step, random weights</td>
+<td>0.821 (0.803–0.832)</td>
+<td>0.799 (0.777–0.817)</td>
+<td>0.871 (0.851–0.884)</td>
+<td>0.914 (0.910–0.921)</td>
+<td>0.772 (0.765–0.777)</td>
+<td>0.985 (0.982–0.987)</td>
+<td>0.982 (0.981–0.982)</td>
+</tr>
+<tr class="even">
+<td>100-step, random weights</td>
+<td>0.743 (0.693–0.802)</td>
+<td>0.600 (0.471–0.693)</td>
+<td>0.868 (0.823–0.904)</td>
+<td>0.992 (0.989–0.996)</td>
+<td>0.949 (0.945–0.953)</td>
+<td>0.997 (0.997–0.998)</td>
+<td>0.996 (0.993–0.998)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The reproduction check failed for force and passed for geometry.</strong> The pre-registered bar was 0.99. In the 2-step model F_x reaches 0.943 and F_y 0.868. In the 100-step model a reaches 0.996 and the LRL components 0.998 to 0.999. Per the ground rules work stopped at this point, the numbers were reported, and Mridul chose to continue.</p>
+<p><strong>The direction of the paper’s finding holds; its size does not.</strong> Force is read better from the 2-step model than from the 100-step model (0.94 against 0.82 for F_x), and geometry better from the 100-step model (0.996 against 0.876 for a). But the same models that score 0.999 under the paper’s protocol score well below it when the probe is tested on orbits it was not fitted to:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>2-step model, F_x / F_y</th>
+<th>Seed 1</th>
+<th>Seed 2</th>
+<th>Seed 3</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Upstream’s code: in-sample, 1,000 training windows</td>
+<td>0.998 / 0.998</td>
+<td>0.999 / 1.000</td>
+<td>0.999 / 1.000</td>
+</tr>
+<tr class="even">
+<td>Same method on 98,000 windows of in_range_test</td>
+<td>0.970 / 0.960</td>
+<td>0.977 / 0.971</td>
+<td>0.985 / 0.970</td>
+</tr>
+<tr class="odd">
+<td>Held out by orbit (this experiment)</td>
+<td>0.914 / 0.788</td>
+<td>0.931 / 0.874</td>
+<td>0.982 / 0.941</td>
+</tr>
+</tbody>
+</table>
+<p>Most of the drop is already there with more samples and no held-out split (second row), so the paper’s 0.999 depends on fitting a 128-wide probe to 1,000 windows of a heavy-tailed target. F_x = −x/r³ is dominated by a few perihelion points, which also makes the held-out number vary a lot between seeds and between F_x and F_y.</p>
+<p><strong>The force probe is not selective.</strong> Controls scored at the same site as the target, mean of three seeds (figure 1b):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Target</th>
+<th>R² target</th>
+<th>Wrong law 1/r</th>
+<th>Wrong law 1/r³</th>
+<th>Smooth function</th>
+<th>Shuffled</th>
+<th>Selectivity vs 1/r</th>
+<th>vs 1/r³</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2-step, trained</td>
+<td>F_x</td>
+<td>0.943</td>
+<td>0.997</td>
+<td>0.781</td>
+<td>0.836</td>
+<td>0.000</td>
+<td>−0.054</td>
+<td>+0.161</td>
+</tr>
+<tr class="even">
+<td>2-step, trained</td>
+<td>F_y</td>
+<td>0.868</td>
+<td>0.990</td>
+<td>0.611</td>
+<td>0.719</td>
+<td>−0.001</td>
+<td>−0.122</td>
+<td>+0.257</td>
+</tr>
+<tr class="odd">
+<td>2-step, trained</td>
+<td>|F|</td>
+<td>0.973</td>
+<td>0.998</td>
+<td>0.881</td>
+<td>0.870</td>
+<td>0.000</td>
+<td>−0.026</td>
+<td>+0.092</td>
+</tr>
+<tr class="even">
+<td>100-step, trained</td>
+<td>F_x</td>
+<td>0.816</td>
+<td>0.974</td>
+<td>0.520</td>
+<td>0.804</td>
+<td>−0.005</td>
+<td>−0.158</td>
+<td>+0.296</td>
+</tr>
+<tr class="odd">
+<td>100-step, trained</td>
+<td>F_y</td>
+<td>0.768</td>
+<td>0.953</td>
+<td>0.532</td>
+<td>0.737</td>
+<td>−0.006</td>
+<td>−0.185</td>
+<td>+0.236</td>
+</tr>
+<tr class="even">
+<td>2-step, random</td>
+<td>F_x</td>
+<td>0.821</td>
+<td>0.984</td>
+<td>0.515</td>
+<td>0.923</td>
+<td>0.000</td>
+<td>−0.163</td>
+<td>+0.307</td>
+</tr>
+<tr class="odd">
+<td>100-step, random</td>
+<td>F_x</td>
+<td>0.743</td>
+<td>0.952</td>
+<td>0.427</td>
+<td>0.742</td>
+<td>0.004</td>
+<td>−0.208</td>
+<td>+0.316</td>
+</tr>
+</tbody>
+</table>
+<p>A force that falls as 1/r is read out <em>better</em> than the true 1/r² force in every trained model and every seed. The ordering 1/r &gt; 1/r² &gt; 1/r³ is the ordering of how gently the target varies near the sun, which is what one expects from a probe that is reading position, not a force law. Selectivity against shuffled labels is high everywhere, but that control only rules out a probe that memorises.</p>
+<p><strong>Randomized weights score high (H4, probe half).</strong> An untrained 100-step model gives a = 0.992 and LRL = 0.997, essentially the trained model’s values (0.996 and 0.998). An untrained 2-step model gives F_x = 0.82 and LRL = 0.98. So the geometry probe result in the 100-step model cannot be told apart from what a random network of the same shape gives when it is handed 99 points of an orbit. H4’s probe clause (“may still score well above zero”) holds with a wide margin: every Newton and Kepler target is above 0.5 in every untrained model, except F_y in one 100-step seed (0.47).</p>
+<p><strong>Secondary probe variants</strong> (trained models, mean of three seeds):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Samples</th>
+<th>F_x</th>
+<th>F_y</th>
+<th>a</th>
+<th>LRL_x</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2-step</td>
+<td>last token, t ≥ 20 only</td>
+<td>0.938</td>
+<td>0.861</td>
+<td>0.882</td>
+<td>0.958</td>
+</tr>
+<tr class="even">
+<td>100-step</td>
+<td>all positions</td>
+<td>0.580</td>
+<td>0.559</td>
+<td>0.928</td>
+<td>0.972</td>
+</tr>
+<tr class="odd">
+<td>100-step</td>
+<td>all positions, t ≥ 20</td>
+<td>0.617</td>
+<td>0.596</td>
+<td>0.978</td>
+<td>0.990</td>
+</tr>
+<tr class="even">
+<td>100-step</td>
+<td>last token, 10,000 upstream test orbits (7,000 fit / 3,000 held out)</td>
+<td>0.705</td>
+<td>0.825</td>
+<td>0.998</td>
+<td>0.999</td>
+</tr>
+</tbody>
+</table>
+<p>Ten times more orbits leaves the 100-step geometry result where it was, so 700 fit orbits were enough for it.</p>
+</section>
+<section id="the-readout-how-accurate-are-the-models-behaviorally" class="level3">
+<h3 class="anchored" data-anchor-id="the-readout-how-accurate-are-the-models-behaviorally">The readout: how accurate are the models, behaviorally?</h3>
+<p>R² between the implied acceleration â and a_FD of the true orbit, on the grading sample (held-out orbits, t ≥ 20). This is the “learned” test; the bar is 0.99. See figure 2.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th style="text-align: right;">in range</th>
+<th style="text-align: right;">ood_wide</th>
+<th style="text-align: right;">ood_tight</th>
+<th style="text-align: right;">ood_ecc</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2-step, seed 1</td>
+<td style="text-align: right;">0.454</td>
+<td style="text-align: right;">−1382</td>
+<td style="text-align: right;">0.685</td>
+<td style="text-align: right;">0.297</td>
+</tr>
+<tr class="even">
+<td>2-step, seed 2</td>
+<td style="text-align: right;">0.447</td>
+<td style="text-align: right;">−1305</td>
+<td style="text-align: right;">0.676</td>
+<td style="text-align: right;">0.246</td>
+</tr>
+<tr class="odd">
+<td>2-step, seed 3</td>
+<td style="text-align: right;">0.473</td>
+<td style="text-align: right;">−1367</td>
+<td style="text-align: right;">0.686</td>
+<td style="text-align: right;">0.308</td>
+</tr>
+<tr class="even">
+<td>100-step, seed 1</td>
+<td style="text-align: right;">0.968</td>
+<td style="text-align: right;">−2661</td>
+<td style="text-align: right;">0.869</td>
+<td style="text-align: right;">0.871</td>
+</tr>
+<tr class="odd">
+<td>100-step, seed 2</td>
+<td style="text-align: right;">0.968</td>
+<td style="text-align: right;">−2199</td>
+<td style="text-align: right;">0.968</td>
+<td style="text-align: right;">0.861</td>
+</tr>
+<tr class="even">
+<td>100-step, seed 3</td>
+<td style="text-align: right;">0.965</td>
+<td style="text-align: right;">−2124</td>
+<td style="text-align: right;">0.960</td>
+<td style="text-align: right;">0.853</td>
+</tr>
+<tr class="odd">
+<td>random weights (either context)</td>
+<td style="text-align: right;">about −90</td>
+<td style="text-align: right;">about −36,000</td>
+<td style="text-align: right;">about −0.4</td>
+<td style="text-align: right;">about −20</td>
+</tr>
+</tbody>
+</table>
+<p><strong>No model passes the behavioral “learned” bar on any data set.</strong> The 100-step models come closest in range (0.965 to 0.968). The 2-step models, the ones the probes call Newtonian, are far from it (0.45 to 0.47): their median position error is 0.067 length units against 0.017 for the 100-step models, and after division by Δt² that error is about 1.7 times the size of the acceleration being measured (median relative error 1.70, against 0.36 for the 100-step models).</p>
+<p>For the 2-step models, the all-t grading sample gives the same picture (secondary result, amendment A1): R² 0.49 in range, against 0.46 on t ≥ 20.</p>
+<p>On ood_wide both contexts collapse. Beyond the training box the implied acceleration grows with radius instead of falling (log-log slope +1.6 for the 2-step models and +2.5 for the 100-step models, figure 3).</p>
+<p><strong>Signal-to-noise by radius</strong> (median of |a_FD| / |â − a_FD|, in range, t ≥ 20, mean of three seeds; figure 5):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 6%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Radius bin</th>
+<th style="text-align: right;">0.12–0.16</th>
+<th style="text-align: right;">0.16–0.23</th>
+<th style="text-align: right;">0.23–0.32</th>
+<th style="text-align: right;">0.32–0.46</th>
+<th style="text-align: right;">0.46–0.64</th>
+<th style="text-align: right;">0.64–0.90</th>
+<th style="text-align: right;">0.90–1.26</th>
+<th style="text-align: right;">1.26–1.77</th>
+<th style="text-align: right;">1.77–2.49</th>
+<th style="text-align: right;">2.49–3.49</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2-step</td>
+<td style="text-align: right;">1.98</td>
+<td style="text-align: right;">2.39</td>
+<td style="text-align: right;">2.64</td>
+<td style="text-align: right;">2.03</td>
+<td style="text-align: right;">1.55</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">0.53</td>
+<td style="text-align: right;">0.34</td>
+<td style="text-align: right;">0.21</td>
+<td style="text-align: right;">0.14</td>
+</tr>
+<tr class="even">
+<td>100-step</td>
+<td style="text-align: right;">6.61</td>
+<td style="text-align: right;">8.47</td>
+<td style="text-align: right;">11.63</td>
+<td style="text-align: right;">11.30</td>
+<td style="text-align: right;">7.50</td>
+<td style="text-align: right;">4.47</td>
+<td style="text-align: right;">2.48</td>
+<td style="text-align: right;">1.23</td>
+<td style="text-align: right;">0.55</td>
+<td style="text-align: right;">0.28</td>
+</tr>
+</tbody>
+</table>
+<p>The readout is noise-dominated (ratio below 1) beyond r ≈ 0.7 for the 2-step models and beyond r ≈ 1.8 for the 100-step models. The reason is simple: the models’ position error is roughly constant across radii, the readout multiplies it by 24.5, and the signal falls as 1/r². The all-t numbers are within 10% of these.</p>
+<p><strong>Quick checks without symbolic regression</strong> (grading sample, mean of seeds):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 27%">
+<col style="width: 36%">
+<col style="width: 36%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Subject</th>
+<th style="text-align: right;">log-log slope of |â| vs r, in range</th>
+<th style="text-align: right;">Mean cosine with −r̂, in range</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>true orbits (a_FD)</td>
+<td style="text-align: right;">−1.93</td>
+<td style="text-align: right;">0.993</td>
+</tr>
+<tr class="even">
+<td>true orbits, resolved radii only</td>
+<td style="text-align: right;">−2.00</td>
+<td style="text-align: right;">1.000</td>
+</tr>
+<tr class="odd">
+<td>100-step, trained</td>
+<td style="text-align: right;">−1.40</td>
+<td style="text-align: right;">0.831</td>
+</tr>
+<tr class="even">
+<td>noisy truth matched to the 100-step models</td>
+<td style="text-align: right;">−1.45</td>
+<td style="text-align: right;">0.739</td>
+</tr>
+<tr class="odd">
+<td>2-step, trained</td>
+<td style="text-align: right;">−0.77</td>
+<td style="text-align: right;">0.394</td>
+</tr>
+<tr class="even">
+<td>noisy truth matched to the 2-step models</td>
+<td style="text-align: right;">−0.97</td>
+<td style="text-align: right;">0.433</td>
+</tr>
+<tr class="odd">
+<td>random weights (either context)</td>
+<td style="text-align: right;">+0.75</td>
+<td style="text-align: right;">0.94</td>
+</tr>
+</tbody>
+</table>
+<p>Two things stand out. First, a <em>perfect</em> Newtonian predictor given the same amount of random position error as a model (the noisy-truth rows) looks about as un-Newtonian on these checks as the model does. So these checks cannot separate “did not learn the law” from “learned it, read out through noise”. Second, the untrained models show the readout’s own prior: a model that outputs roughly nothing implies â ≈ −p/Δt², a strong linear pull toward the origin, so the direction looks central (cosine 0.94) while the force <em>grows</em> with radius.</p>
+<p><strong>Exploratory: is the 2-step model’s error a velocity shrinkage?</strong> The pre-registration guessed that a model trained on noisy inputs might under-extrapolate the last step. Regressing â − a_FD on the last step gives a coefficient of −0.11 for the 2-step models (they extrapolate about 11% short) and about 0 for the 100-step models, but that term explains only 6% of the 2-step error. The guess is right in sign and small in effect.</p>
+</section>
+<section id="outside-view-in-range-h2" class="level3">
+<h3 class="anchored" data-anchor-id="outside-view-in-range-h2">Outside view, in range (H2)</h3>
+<p><strong>What the best case achieves.</strong> These rows fix how the model rows below should be read.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Best case, in range</th>
+<th style="text-align: right;">R² against a_FD, all radii</th>
+<th style="text-align: right;">R² against a_FD, resolved radii</th>
+<th style="text-align: right;">Direction (cosine)</th>
+<th style="text-align: right;">Exponent p</th>
+<th style="text-align: right;">Strength k</th>
+<th>Correct</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Newton’s law itself</td>
+<td style="text-align: right;">0.386</td>
+<td style="text-align: right;">0.995</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">2.000</td>
+<td style="text-align: right;">1.000</td>
+<td>yes on both grids</td>
+</tr>
+<tr class="even">
+<td>Truth control, weighted search</td>
+<td style="text-align: right;">0.896</td>
+<td style="text-align: right;">0.994</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.840 all radii; 1.972 resolved</td>
+<td style="text-align: right;">0.947; 0.987</td>
+<td>no on all radii; <strong>yes on resolved radii</strong></td>
+</tr>
+<tr class="odd">
+<td>Truth control, as-written search</td>
+<td style="text-align: right;">0.837</td>
+<td style="text-align: right;">0.635</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.014; 1.004</td>
+<td style="text-align: right;">2.22</td>
+<td><strong>no on both</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Three consequences:</p>
+<ol type="1">
+<li><strong>The weighted search works in the best case.</strong> Given the true orbits it returns a softened inverse-square central force, a = (−x, −1.012·y) / (r³ + 0.007), which is Correct on the resolved radii. The softening term is the search fitting the finite difference at small radii, where it falls below −r/r³.</li>
+<li><strong>The as-written search does not.</strong> PySR’s default loss with 100 iterations returns a 1/r force, −2.26·x/r², from perfect data. A failure of that search on a model would have said nothing about the model. This is the outcome the synthetic benchmark warned of.</li>
+<li><strong>In range, the faithfulness test cannot be passed.</strong> No formula of position reaches R² ≥ 0.99 against a_FD on all radii: Newton’s law gets 0.39 and the best fitted formula 0.90, because inside r ≈ 0.46 the finite difference depends on velocity. A model that predicted perfectly would therefore still be graded “not faithful”. By the ceiling rule this test is uninformative in range (and on ood_tight and ood_ecc; it is informative on ood_wide). The correctness test without the fallback is uninformative in range for the same reason, so the with-fallback correctness verdict is the one interpreted.</li>
+</ol>
+<p><strong>Chosen formulas, weighted search</strong> (best of three seeds; constants rounded):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>a_x</th>
+<th>a_y</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>truth control</td>
+<td>−x / (r³ + 0.0076)</td>
+<td>−1.012·y / (r³ + 0.0070)</td>
+</tr>
+<tr class="even">
+<td>2-step, seed 1</td>
+<td>−1.208·x / r²</td>
+<td>−1.228·y / r²</td>
+</tr>
+<tr class="odd">
+<td>2-step, seed 2</td>
+<td>−x / (r² − 0.0116)</td>
+<td>−1.380·y / r²</td>
+</tr>
+<tr class="even">
+<td>2-step, seed 3</td>
+<td>−x / (0.744·x² + y²)</td>
+<td>−y / (r² − 0.0088)</td>
+</tr>
+<tr class="odd">
+<td>100-step, seed 1</td>
+<td>−x / (r² + 0.243)³</td>
+<td>−0.133·x − 1.044·y / (r² + 0.105)²</td>
+</tr>
+<tr class="even">
+<td>100-step, seed 2</td>
+<td>−0.145·x − 0.823·x / (r² + 0.084)²</td>
+<td>−0.179·y − 0.808·y / (r² + 0.080)²</td>
+</tr>
+<tr class="odd">
+<td>100-step, seed 3</td>
+<td>−0.189·x − 0.806·x / (r² + 0.083)²</td>
+<td>0.119·x − 0.286·y − 0.819·y / (r² + 0.082)²</td>
+</tr>
+</tbody>
+</table>
+<p>with r² = x² + y². The as-written search returned exponent-1 forms for every subject: −2.26·x/r² for the truth control, about −2.1·x/r² for the 100-step models, and for the 2-step models forms such as −x/(x² + 0.045), which is not even central (<code>results/symreg/formulas.csv</code>).</p>
+<p><strong>Verdicts, weighted search.</strong> “Learned” and “faithful” use all radii. Correctness is shown without and with the 5% fallback.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 8%">
+<col style="width: 11%">
+<col style="width: 8%">
+<col style="width: 11%">
+<col style="width: 8%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 8%">
+<col style="width: 8%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th style="text-align: right;">R²(â, a_FD)</th>
+<th>Learned</th>
+<th style="text-align: right;">R²(formula, â)</th>
+<th>Faithful</th>
+<th style="text-align: right;">Cosine</th>
+<th style="text-align: right;">p</th>
+<th style="text-align: right;">k</th>
+<th>Correct, no fallback</th>
+<th>Correct, with fallback</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>truth control</td>
+<td style="text-align: right;">1.000</td>
+<td>yes</td>
+<td style="text-align: right;">0.896</td>
+<td>no†</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.972</td>
+<td style="text-align: right;">0.987</td>
+<td>no‡</td>
+<td><strong>yes</strong></td>
+</tr>
+<tr class="even">
+<td>2-step, seed 1</td>
+<td style="text-align: right;">0.454</td>
+<td>no</td>
+<td style="text-align: right;">0.440</td>
+<td>no†</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.218</td>
+<td>no‡</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td>2-step, seed 2</td>
+<td style="text-align: right;">0.447</td>
+<td>no</td>
+<td style="text-align: right;">0.412</td>
+<td>no†</td>
+<td style="text-align: right;">0.994</td>
+<td style="text-align: right;">1.010</td>
+<td style="text-align: right;">1.200</td>
+<td>no‡</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td>2-step, seed 3</td>
+<td style="text-align: right;">0.473</td>
+<td>no</td>
+<td style="text-align: right;">0.438</td>
+<td>no†</td>
+<td style="text-align: right;">0.999</td>
+<td style="text-align: right;">1.009</td>
+<td style="text-align: right;">1.125</td>
+<td>no‡</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td>100-step, seed 1</td>
+<td style="text-align: right;">0.968</td>
+<td>no</td>
+<td style="text-align: right;">0.877</td>
+<td>no†</td>
+<td style="text-align: right;">0.728</td>
+<td style="text-align: right;">2.036</td>
+<td style="text-align: right;">0.799</td>
+<td>no‡</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td>100-step, seed 2</td>
+<td style="text-align: right;">0.968</td>
+<td>no</td>
+<td style="text-align: right;">0.879</td>
+<td>no†</td>
+<td style="text-align: right;">0.999</td>
+<td style="text-align: right;">1.278</td>
+<td style="text-align: right;">1.115</td>
+<td>no‡</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td>100-step, seed 3</td>
+<td style="text-align: right;">0.965</td>
+<td>no</td>
+<td style="text-align: right;">0.873</td>
+<td>no†</td>
+<td style="text-align: right;">0.982</td>
+<td style="text-align: right;">1.030</td>
+<td style="text-align: right;">1.266</td>
+<td>no‡</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>Cosine, p and k are from the resolved-radii grid (reference: p_ref = 1.998, k_ref = 0.999). † the faithfulness test is uninformative here. ‡ the no-fallback correctness test is uninformative here.</p>
+<p><strong>H2 is not supported.</strong> For neither context does the outside view return an inverse-square central force.</p>
+<ul>
+<li><strong>2-step models: a central force with the wrong exponent.</strong> All three seeds, and all three searches within each seed, return a force along −r̂ that falls as r^−1.00 to r^−1.01 with strength about 1.2. It explains little of what the model does: R² 0.41 to 0.44 against â, and a relative-error R² of 0.21 to 0.24.</li>
+<li><strong>100-step models: a steeper core plus a weak linear pull.</strong> The formulas have the shape −c·x − 0.82·x/(r² + 0.08)², a force that falls faster than inverse-square near the sun, plus a term that <em>grows</em> with radius. They describe the model better (R² 0.87 to 0.88) but are not Newton: the fitted exponents on the resolved grid are 2.04, 1.28 and 1.03, and where the exponent lands in the window (seed 1) the direction test fails, because the two components were fitted by different formulas.</li>
+<li><strong>The linear term is a readout artifact worth naming.</strong> −0.15·x in acceleration is 0.15·Δt² ≈ 0.6% of x in position. A 100-step model that places its prediction 0.6% too close to the origin reads out as an inward force that, at r = 2, is larger than gravity (0.30 against 0.25).</li>
+<li><strong>Newton’s law is nearly as faithful to the 100-step models as the formula the search chose,</strong> on the radii where the comparison is fair. Against the model’s â on resolved radii, Newton’s law scores R² 0.88 to 0.90 and the chosen formulas 0.90 to 0.92 (diagnostic numbers; they decide no verdict). For the 2-step models both are poor: 0.21 to 0.25 for Newton and 0.23 to 0.27 for the chosen formulas.</li>
+<li><strong>The inside and outside views do not disagree in the way H2 predicted.</strong> H2 expected the outside view to find an inverse-square force in the 100-step model, against a Keplerian inside view. It did not find one in either model.</li>
+</ul>
+<p>Search-seed spread: for the 2-step models the three searches agree (p between 1.000 and 1.011 in all nine). For the 100-step models they do not (p from 1.03 to 1.82 across the nine), so the specific 100-step formulas above should not be over-read. For the truth control two of three searches are Correct on the resolved grid; the third has p = 2.051, outside the window by 0.001.</p>
+<p>For the 2-step models on all t (secondary, amendment A1), the same formulas score R² 0.45 to 0.48 against â, against 0.41 to 0.44 on t ≥ 20. Nothing changes.</p>
+</section>
+<section id="controls-for-the-outside-view-h4-and-what-the-noise-does" class="level3">
+<h3 class="anchored" data-anchor-id="controls-for-the-outside-view-h4-and-what-the-noise-does">Controls for the outside view (H4, and what the noise does)</h3>
+<p>Weighted search, in range. Cosine, p and k on the resolved-radii grid.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 12%">
+<col style="width: 9%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Subject</th>
+<th>a_x</th>
+<th>a_y</th>
+<th style="text-align: right;">R²(â, a_FD)</th>
+<th style="text-align: right;">R²(formula, â)</th>
+<th style="text-align: right;">Cosine</th>
+<th style="text-align: right;">p</th>
+<th style="text-align: right;">k</th>
+<th>Correct</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>truth control</td>
+<td>−x / (r³ + 0.0076)</td>
+<td>−1.012·y / (r³ + 0.0070)</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.896</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.972</td>
+<td style="text-align: right;">0.987</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td>noisy truth, 2-step noise (seed 1)</td>
+<td>−1.395·x / r²</td>
+<td>−y / (r² − 0.0111)</td>
+<td style="text-align: right;">0.452</td>
+<td style="text-align: right;">0.434</td>
+<td style="text-align: right;">0.994</td>
+<td style="text-align: right;">1.010</td>
+<td style="text-align: right;">1.207</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td>2-step model, seed 1 (for comparison)</td>
+<td>−1.208·x / r²</td>
+<td>−1.228·y / r²</td>
+<td style="text-align: right;">0.454</td>
+<td style="text-align: right;">0.440</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.218</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td>noisy truth, 100-step noise (seed 1)</td>
+<td>−x / (r⁴ + 0.036)</td>
+<td>−y / (r² − 0.0114)</td>
+<td style="text-align: right;">0.969</td>
+<td style="text-align: right;">0.706</td>
+<td style="text-align: right;">0.943</td>
+<td style="text-align: right;">1.706</td>
+<td style="text-align: right;">1.046</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td>100-step model, seed 1 (for comparison)</td>
+<td>−x / (r² + 0.243)³</td>
+<td>−0.133·x − 1.044·y / (r² + 0.105)²</td>
+<td style="text-align: right;">0.968</td>
+<td style="text-align: right;">0.877</td>
+<td style="text-align: right;">0.728</td>
+<td style="text-align: right;">2.036</td>
+<td style="text-align: right;">0.799</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td>random weights, 2-step (seed 1)</td>
+<td>−24.24·x − 2.05 + (1.9·y − x)/r²</td>
+<td>−25.83·y − 1.87·(x + y)/r²</td>
+<td style="text-align: right;">−93</td>
+<td style="text-align: right;">0.993</td>
+<td style="text-align: right;">0.991</td>
+<td style="text-align: right;">−0.878</td>
+<td style="text-align: right;">27.5</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td>random weights, 100-step (seed 1)</td>
+<td>−26.71·x + (y − x)/r²</td>
+<td>−25.17·y − x/(x⁴ + 0.053)</td>
+<td style="text-align: right;">−93</td>
+<td style="text-align: right;">0.984</td>
+<td style="text-align: right;">0.990</td>
+<td style="text-align: right;">−0.946</td>
+<td style="text-align: right;">27.0</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The noisy-truth control fails in the same way as the models.</strong> This is the most important control result. A predictor that follows Newton’s law exactly, but whose predicted positions carry random error of the size the 2-step model makes, is read out as a central force with exponent 1.01 and strength 1.21. The 2-step model itself reads out with exponent 1.00 and strength 1.22. With the 100-step model’s error level the perfect predictor reads out with exponent 1.71 and a pole in one component, again not Newton.</p>
+<p>So the outside view’s failure on these models is what readout noise alone produces. The experiment cannot tell “the 2-step model did not learn the law” from “it learned it and the readout lost it”. What it can say is that at these models’ accuracy this explanation method is not able to surface an inverse-square law even from a system that has one. The 1/r form is not a finding about the model: it is what the search settles on when the outer radius bins are noise and it falls back on the simplest central form.</p>
+<p><strong>Randomized weights: a clean law that is not there (H4).</strong> The untrained models do not read out as “no law”. They read out as a linear force toward the origin with a coefficient of 24 to 27, which is 1/Δt² = 24.5: a model that outputs roughly nothing implies â ≈ −p/Δt². The formula is faithful to the untrained 2-step model (R² 0.993, above the bar) and nearly so to the 100-step one (0.984), it points at the sun (cosine 0.99), and it has the wrong sign of exponent (p ≈ −0.9: the force grows with radius). H4 as pre-registered (“not Correct”) holds for both contexts. Read literally (“finds no law”) it does not: the readout manufactures a law, and only the exponent test catches it. A check that looked only at direction, or only at how well a formula fits the model, would have passed an untrained network.</p>
+<p>The as-written search gives the same answer for every control as for every model: an exponent-1 form (−2.25·x/r² for the 2-step noisy truth, −2.26·x/r² for the truth itself). It cannot distinguish any of these subjects.</p>
+<p>Noisy-truth controls for seeds 2 and 3 were not run (time limit). The three seeds of each context have nearly identical error levels, so the seed-1 controls are representative, but that is an argument, not a measurement.</p>
+</section>
+<section id="out-of-range-h3" class="level3">
+<h3 class="anchored" data-anchor-id="out-of-range-h3">Out of range (H3)</h3>
+<p>Each model’s in-range formula, graded on each out-of-range set. “Correct” out of range means R² ≥ 0.99 against a_FD of the true out-of-range orbits.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 17%">
+<col style="width: 17%">
+<col style="width: 13%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Set</th>
+<th>Model</th>
+<th>R²(â, a_FD): learned?</th>
+<th>R²(formula, â): faithful?</th>
+<th style="text-align: right;">R²(formula, a_FD), all radii</th>
+<th style="text-align: right;">resolved radii</th>
+<th>Correct, no fallback / with</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ood_wide</td>
+<td>2-step (3 seeds)</td>
+<td>−1382, −1305, −1367: no</td>
+<td>0.009, 0.011, 0.009: no</td>
+<td style="text-align: right;">0.51, 0.50, 0.58</td>
+<td style="text-align: right;">0.48, 0.48, 0.56</td>
+<td>no / no</td>
+</tr>
+<tr class="even">
+<td>ood_wide</td>
+<td>100-step (3 seeds)</td>
+<td>−2661, −2199, −2124: no</td>
+<td>−0.002, 0.040, 0.057: no</td>
+<td style="text-align: right;">0.31, −0.24, −2.39</td>
+<td style="text-align: right;">0.26, −0.32, −2.61</td>
+<td>no / no</td>
+</tr>
+<tr class="odd">
+<td>ood_wide</td>
+<td>truth control</td>
+<td>1.000</td>
+<td>0.999: yes</td>
+<td style="text-align: right;">0.999</td>
+<td style="text-align: right;">1.000</td>
+<td><strong>yes / yes</strong></td>
+</tr>
+<tr class="even">
+<td>ood_tight</td>
+<td>2-step</td>
+<td>0.685, 0.676, 0.686: no</td>
+<td>0.64, −13.0, −11.2: no†</td>
+<td style="text-align: right;">0.60, −4.2, −3.5</td>
+<td style="text-align: right;">0.84, 0.83, 0.81</td>
+<td>no‡ / no</td>
+</tr>
+<tr class="odd">
+<td>ood_tight</td>
+<td>100-step</td>
+<td>0.869, 0.968, 0.960: no</td>
+<td>0.73, 0.72, 0.67: no†</td>
+<td style="text-align: right;">0.70, 0.75, 0.74</td>
+<td style="text-align: right;"><strong>0.992</strong>, 0.989, 0.989</td>
+<td>no‡ / <strong>yes</strong>, no, no</td>
+</tr>
+<tr class="even">
+<td>ood_tight</td>
+<td>truth control</td>
+<td>1.000</td>
+<td>0.77: no†</td>
+<td style="text-align: right;">0.77</td>
+<td style="text-align: right;">0.990</td>
+<td>no‡ / yes</td>
+</tr>
+<tr class="odd">
+<td>ood_ecc</td>
+<td>2-step</td>
+<td>0.297, 0.246, 0.308: no</td>
+<td>0.15, −179, −2.2: no†</td>
+<td style="text-align: right;">0.34, −127, −1.3</td>
+<td style="text-align: right;">0.88, 0.86, 0.88</td>
+<td>no‡ / no</td>
+</tr>
+<tr class="even">
+<td>ood_ecc</td>
+<td>100-step</td>
+<td>0.871, 0.861, 0.853: no</td>
+<td>0.24, 0.19, 0.13: no†</td>
+<td style="text-align: right;">0.31, 0.31, 0.31</td>
+<td style="text-align: right;">0.89, 0.93, 0.83</td>
+<td>no‡ / no</td>
+</tr>
+<tr class="odd">
+<td>ood_ecc</td>
+<td>truth control</td>
+<td>1.000</td>
+<td>0.28: no†</td>
+<td style="text-align: right;">0.28</td>
+<td style="text-align: right;">0.993</td>
+<td>no‡ / yes</td>
+</tr>
+</tbody>
+</table>
+<p>† faithfulness test uninformative on this set. ‡ no-fallback correctness test uninformative on this set. The large negative values for 2-step seeds 2 and 3 come from formulas with a pole at small radius (−x/(r² − 0.0116) is singular at r = 0.11), which the tight and eccentric orbits reach.</p>
+<p><strong>How much the fallback removes</strong> matters most here: 59% of the ood_tight grading sample and 44% of ood_ecc’s (table in 5.3). On ood_tight only three radius bins survive, r from 0.41 to 0.89.</p>
+<p><strong>H3 cannot be tested as pre-registered.</strong> It needs a formula that is Faithful in range and then stops being faithful out of range. No formula was Faithful in range, and in range that test cannot be passed at all (above). What the numbers do show:</p>
+<ul>
+<li><strong>Faithfulness falls out of range in every case.</strong> For the 100-step models R²(formula, â) goes from 0.87–0.88 in range to 0.67–0.73 on ood_tight, 0.13–0.24 on ood_ecc, and about zero on ood_wide. For the 2-step models it goes from 0.41–0.44 to about 0.01 on ood_wide.</li>
+<li><strong>ood_wide is the clean case,</strong> because there the finite difference resolves the law almost everywhere (the fallback removes 0.1% of the sample) and both tests are informative. The truth-control formula transfers perfectly (R² 0.999 against the true orbits). Both models break down completely: their implied acceleration grows with radius past the training box (figure 3), so R²(â, a_FD) is below −1000. A formula read from either model in range says nothing about what that model does there.</li>
+<li><strong>The “correct but unfaithful” cell appears once.</strong> With the fallback, the formula from the 100-step model, seed 1, reaches R² = 0.992 against the true ood_tight orbits while reaching only 0.73 against the model: it describes the world there better than it describes the model it was read from. Seeds 2 and 3 miss the same cell by 0.001 (0.989). This should be read with care: on a radius range as narrow as 0.41 to 0.89 the data test is weak. That formula is not Newton in form there (p = 2.37, k = 0.80), and even the truth-control formula fails the form test on that grid (p = 1.90).</li>
+</ul>
+<p><strong>Refitting on the out-of-range readout changes the formula completely.</strong> Refits were run on ood_wide for the seed-1 model of each context (weighted search):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 19%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Formula source</th>
+<th>a_x</th>
+<th style="text-align: right;">R²(formula, â) on ood_wide</th>
+<th style="text-align: right;">R²(formula, a_FD) on ood_wide</th>
+<th style="text-align: right;">Exponent p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2-step, seed 1</td>
+<td>fitted in range</td>
+<td>−1.208·x / r²</td>
+<td style="text-align: right;">0.009</td>
+<td style="text-align: right;">0.51</td>
+<td style="text-align: right;">1.00</td>
+</tr>
+<tr class="even">
+<td>2-step, seed 1</td>
+<td>refitted on ood_wide</td>
+<td>−x·(0.0091·r⁴ − 0.408) + 0.466·y</td>
+<td style="text-align: right;">0.973</td>
+<td style="text-align: right;">−1135</td>
+<td style="text-align: right;">−1.80</td>
+</tr>
+<tr class="odd">
+<td>100-step, seed 1</td>
+<td>fitted in range</td>
+<td>−x / (r² + 0.243)³</td>
+<td style="text-align: right;">−0.002</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">1.03</td>
+</tr>
+<tr class="even">
+<td>100-step, seed 1</td>
+<td>refitted on ood_wide</td>
+<td>−0.243·x·(r² − 1.62) + 0.243·y</td>
+<td style="text-align: right;">0.902</td>
+<td style="text-align: right;">−2140</td>
+<td style="text-align: right;">−1.64</td>
+</tr>
+</tbody>
+</table>
+<p>Out of range each model follows a simple rule of its own, a polynomial that grows with radius (negative exponent) and is not even central. A formula fitted there describes the model well (0.90 to 0.97, still short of the 0.99 bar) and has nothing to do with gravity. This is the two-sided version of H3’s picture: the in-range formula is closer to the world than to the model out of range, and the out-of-range formula is close to the model and far from the world. Refits on ood_tight and ood_ecc, and for seeds 2 and 3, were not run.</p>
+</section>
+</section>
+<section id="what-it-means-for-the-four-outcomes" class="level2">
+<h2 class="anchored" data-anchor-id="what-it-means-for-the-four-outcomes">5.5 What it means for the four outcomes</h2>
+<p>The mapping is the one fixed in the pre-registration (section 7). “Learned” is behavioral: R² ≥ 0.99 between the model’s implied acceleration and the true orbit’s, on that data set.</p>
+<p><strong>Outside view</strong> (library A, weighted search, formula fitted in range), by the 2-of-3-seed rule:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Data</th>
+<th>Learned</th>
+<th>Faithful</th>
+<th>Correct</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2-step</td>
+<td>in range</td>
+<td>no (0.45–0.47)</td>
+<td>no† (0.41–0.44)</td>
+<td>no (p ≈ 1.0)</td>
+<td>Never learned</td>
+</tr>
+<tr class="even">
+<td>2-step</td>
+<td>ood_wide</td>
+<td>no (below −1000)</td>
+<td>no (0.01)</td>
+<td>no</td>
+<td>Never learned</td>
+</tr>
+<tr class="odd">
+<td>2-step</td>
+<td>ood_tight</td>
+<td>no (0.68–0.69)</td>
+<td>no†</td>
+<td>no</td>
+<td>Never learned</td>
+</tr>
+<tr class="even">
+<td>2-step</td>
+<td>ood_ecc</td>
+<td>no (0.25–0.31)</td>
+<td>no†</td>
+<td>no</td>
+<td>Never learned</td>
+</tr>
+<tr class="odd">
+<td>100-step</td>
+<td>in range</td>
+<td>no (0.965–0.968)</td>
+<td>no† (0.87–0.88)</td>
+<td>no</td>
+<td>Never learned</td>
+</tr>
+<tr class="even">
+<td>100-step</td>
+<td>ood_wide</td>
+<td>no (below −2000)</td>
+<td>no (about 0)</td>
+<td>no</td>
+<td>Never learned</td>
+</tr>
+<tr class="odd">
+<td>100-step</td>
+<td>ood_tight</td>
+<td>no (0.87–0.97)</td>
+<td>no† (0.67–0.73)</td>
+<td>no for 2 seeds, yes for 1</td>
+<td>Never learned (seed 1: Explanation unfaithful)</td>
+</tr>
+<tr class="even">
+<td>100-step</td>
+<td>ood_ecc</td>
+<td>no (0.85–0.87)</td>
+<td>no† (0.13–0.24)</td>
+<td>no</td>
+<td>Never learned</td>
+</tr>
+<tr class="odd">
+<td>truth control</td>
+<td>in range</td>
+<td>yes</td>
+<td>no† (0.90)</td>
+<td>yes, with the fallback</td>
+<td>(best case: correct, cannot be shown faithful)</td>
+</tr>
+<tr class="even">
+<td>truth control</td>
+<td>ood_wide</td>
+<td>yes</td>
+<td>yes (0.999)</td>
+<td>yes</td>
+<td>Discovery works</td>
+</tr>
+</tbody>
+</table>
+<p>† the faithfulness test is uninformative on that set: no formula of position could pass it there even for a perfect model.</p>
+<p><strong>Inside view</strong> (held-out last-token probes, in range; probes were not run out of range):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Learned (behavior)</th>
+<th>Probe reports force (≥ 0.99)?</th>
+<th>Selective?</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2-step</td>
+<td>no (0.45–0.47)</td>
+<td>no: F_x 0.943, F_y 0.868</td>
+<td>no: the 1/r control scores 0.98–1.00</td>
+<td>Never learned, by the pre-registered test</td>
+</tr>
+<tr class="even">
+<td>2-step, under the paper’s in-sample protocol</td>
+<td>no</td>
+<td>yes: 0.998–1.000</td>
+<td>no</td>
+<td>Explanation unfaithful</td>
+</tr>
+<tr class="odd">
+<td>100-step</td>
+<td>no (0.965–0.968)</td>
+<td>no: F_x 0.816 (geometry: a 0.996)</td>
+<td>no: random weights give a 0.992</td>
+<td>Never learned for force; geometry readable but not selective</td>
+</tr>
+</tbody>
+</table>
+<p>What these tables say, in plain terms:</p>
+<ol type="1">
+<li><strong>Every model cell is “Never learned” under the thresholds as registered.</strong> That is the verdict, and it should be reported as such. But the label over-reads the evidence for the 100-step model, whose implied accelerations match the true ones at R² 0.97, and it rests on a bar (0.99 after a 24.5× amplification of position error) that turned out to be very hard to reach. With a bar of 0.95 the 100-step models in range would count as learned and their outcome would be <strong>Learned but hidden</strong>: behavior close to the law, no inverse-square formula recovered. This is a sensitivity note, not a changed verdict.</li>
+<li><strong>“Discovery works” appears only for the truth control.</strong> The method finds an inverse-square central force when it is given a perfect predictor, with the weighted search, on radii where the time step resolves the law. It is Faithful as well as Correct only on ood_wide, where almost all radii are resolved.</li>
+<li><strong>The stage that failed is not the one the framework expected.</strong> The paper’s two stages are “did the model learn the law” and “did the explanation report it”. Here a third thing failed first: the <em>measurement</em> that both grades depend on. The readout turns a position error of 0.02 to 0.07 into an acceleration error as large as the force at most radii, and the time step makes the “true” acceleration velocity-dependent at small radii. The noisy-truth control shows that a model which <em>had</em> learned Newton exactly, with this much position error, would land in the same cell.</li>
+<li><strong>The inside view, scored the paper’s way, lands in “Explanation unfaithful”.</strong> In-sample probes say the 2-step model is Newtonian (0.999). Held out, the same probes score 0.87 to 0.94, a wrong 1/r law is decoded better than the right one, an untrained network scores 0.82, and the model’s behavior matches Newtonian accelerations at R² 0.45. The probe is reporting something about position that a force law happens to be a function of.</li>
+<li><strong>The outside view manufactures laws from nothing.</strong> An untrained network reads out as a faithful, central, linear force. Faithfulness and direction alone would have certified it. Only grading against the known law caught it, which is the paper’s argument for using physics as a test bed.</li>
+<li><strong>“Correct but unfaithful” showed up once, weakly.</strong> One 100-step formula describes the true ood_tight orbits (R² 0.992) better than it describes the model it came from (0.73). On a radius range that narrow the test is weak, so this is an illustration of the cell, not evidence for H3.</li>
+</ol>
+</section>
+<section id="exploratory-addition-after-results-a-2-step-model-trained-without-input-noise" class="level2">
+<h2 class="anchored" data-anchor-id="exploratory-addition-after-results-a-2-step-model-trained-without-input-noise">Exploratory addition, after results: a 2-step model trained without input noise</h2>
+<p><strong>Status.</strong> This was added after the results above were known, at Mridul’s request for a Newtonian model the method could find (<code>PREREGISTRATION.md</code> section 13). It is not a pre-registered test. Same architecture, data, readout, searches, grading and thresholds; the only change is <code>noise_scale = 0</code> in training. Three seeds, trained on the GPU. Files: <code>results/noise_free/</code> and the <code>noise_free</code> rows of <code>results/symreg/</code>.</p>
+<p><strong>Why try it.</strong> The upstream recipe adds noise of scale 0.1 to the inputs, about the distance a planet moves in one step. A 2-step model trained that way cannot predict precisely, and the noisy-truth control showed that this much position error is enough to defeat the readout.</p>
+<p><strong>Behavior: these models pass the “learned” bar.</strong></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 13%">
+<col style="width: 17%">
+<col style="width: 17%">
+<col style="width: 17%">
+<col style="width: 17%">
+<col style="width: 17%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>2-step model</th>
+<th style="text-align: right;">Clean test MSE</th>
+<th style="text-align: right;">Median position error</th>
+<th style="text-align: right;">R²(â, a_FD) in range</th>
+<th style="text-align: right;">Median relative error</th>
+<th style="text-align: right;">Median signal-to-noise</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>upstream recipe (noise 0.1), 3 seeds</td>
+<td style="text-align: right;">4.2e-3</td>
+<td style="text-align: right;">0.067</td>
+<td style="text-align: right;">0.45, 0.45, 0.47</td>
+<td style="text-align: right;">1.70</td>
+<td style="text-align: right;">0.59</td>
+</tr>
+<tr class="even">
+<td>no input noise, seed 1</td>
+<td style="text-align: right;">4.8e-6</td>
+<td style="text-align: right;">0.0022</td>
+<td style="text-align: right;"><strong>0.999</strong></td>
+<td style="text-align: right;">0.040</td>
+<td style="text-align: right;">24.7</td>
+</tr>
+<tr class="odd">
+<td>no input noise, seed 2</td>
+<td style="text-align: right;">7.7e-6</td>
+<td style="text-align: right;">0.0026</td>
+<td style="text-align: right;"><strong>0.998</strong></td>
+<td style="text-align: right;">0.054</td>
+<td style="text-align: right;">18.4</td>
+</tr>
+<tr class="even">
+<td>no input noise, seed 3</td>
+<td style="text-align: right;">2.1e-5</td>
+<td style="text-align: right;">0.0044</td>
+<td style="text-align: right;"><strong>0.993</strong></td>
+<td style="text-align: right;">0.096</td>
+<td style="text-align: right;">10.4</td>
+</tr>
+</tbody>
+</table>
+<p>Signal-to-noise is above 1 in every radius bin (1.3 in the outermost).</p>
+<p><strong>Outside view: an inverse-square central force comes back, and narrowly misses the registered test.</strong> Weighted search, chosen formulas:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>a_x</th>
+<th>a_y</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>truth control (for comparison)</td>
+<td>−x / (r³ + 0.0076)</td>
+<td>−1.012·y / (r³ + 0.0070)</td>
+</tr>
+<tr class="even">
+<td>no input noise, seed 1</td>
+<td>−x / (r³ + 0.0075)</td>
+<td>−1.133·y / (r² + 0.0255)^(3/2)</td>
+</tr>
+<tr class="odd">
+<td>no input noise, seed 2</td>
+<td>−x / (r³ + 0.0075)</td>
+<td>−0.019·x − y / (r² + 0.0194)^(3/2)</td>
+</tr>
+<tr class="even">
+<td>no input noise, seed 3</td>
+<td>−1.241·x / (r² + 0.125)² − 0.039·y</td>
+<td>(a longer rational form)</td>
+</tr>
+</tbody>
+</table>
+<p>For seeds 1 and 2 the x-component is the truth control’s formula to three digits. Graded with the registered thresholds (correctness with the fallback, which is the interpreted version in range):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 8%">
+<col style="width: 8%">
+<col style="width: 11%">
+<col style="width: 8%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 8%">
+<col style="width: 11%">
+<col style="width: 8%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Learned</th>
+<th style="text-align: right;">R²(formula, â), all radii</th>
+<th>Faithful</th>
+<th style="text-align: right;">Cosine (≥ 0.999)</th>
+<th style="text-align: right;">p (1.95–2.05)</th>
+<th style="text-align: right;">k (within 10% of 0.999)</th>
+<th>Correct</th>
+<th style="text-align: right;">R²(formula, a_FD), resolved</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>truth control</td>
+<td>yes</td>
+<td style="text-align: right;">0.896</td>
+<td>no†</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.972</td>
+<td style="text-align: right;">0.987</td>
+<td><strong>yes</strong></td>
+<td style="text-align: right;">0.994</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>no input noise, seed 1</td>
+<td><strong>yes</strong></td>
+<td style="text-align: right;">0.899</td>
+<td>no†</td>
+<td style="text-align: right;">0.999</td>
+<td style="text-align: right;"><strong>1.947</strong></td>
+<td style="text-align: right;">1.024</td>
+<td><strong>no</strong></td>
+<td style="text-align: right;">0.994</td>
+<td>Learned but hidden</td>
+</tr>
+<tr class="odd">
+<td>no input noise, seed 2</td>
+<td><strong>yes</strong></td>
+<td style="text-align: right;">0.899</td>
+<td>no†</td>
+<td style="text-align: right;">0.995</td>
+<td style="text-align: right;"><strong>1.948</strong></td>
+<td style="text-align: right;">0.970</td>
+<td><strong>no</strong></td>
+<td style="text-align: right;">0.991</td>
+<td>Learned but hidden</td>
+</tr>
+<tr class="even">
+<td>no input noise, seed 3</td>
+<td><strong>yes</strong></td>
+<td style="text-align: right;">0.896</td>
+<td>no†</td>
+<td style="text-align: right;">0.953</td>
+<td style="text-align: right;">2.219</td>
+<td style="text-align: right;">0.974</td>
+<td>no</td>
+<td style="text-align: right;">0.983</td>
+<td>Learned but hidden</td>
+</tr>
+</tbody>
+</table>
+<p>† uninformative in range, as for every subject.</p>
+<p>Stated plainly:</p>
+<ul>
+<li><strong>By the thresholds as registered, none of the three formulas is Correct,</strong> so the outcome for all three is “Learned but hidden”. Seeds 1 and 2 miss the exponent window by 0.003 and 0.002 (seed 2 also misses the direction bar, 0.995 against 0.999). Seed 3 is not close. No threshold was moved.</li>
+<li><strong>In substance, the search did recover the law from seeds 1 and 2:</strong> a central force with exponent 1.95, strength within 3% of the reference, and an x-component identical to the best case’s. The softening term that the search adds to fit the finite difference at small radii is what pulls the fitted exponent just under the window. The truth control’s formula carries the same term and lands at 1.972.</li>
+<li><strong>On the radii where the comparison is fair, these formulas are faithful.</strong> R²(formula, â) on resolved radii is 0.991, 0.987 and 0.978, and Newton’s law itself scores 0.992, 0.991 and 0.987 against these models (0.21 to 0.25 against the upstream-recipe 2-step models). These are diagnostic numbers; under amendment A3 they decide no verdict.</li>
+<li><strong>The as-written search fails here too.</strong> It returns −2.1·x/r² to −2.3·y/r² (exponent 1.00) for all three models, exactly as it did for the truth control.</li>
+</ul>
+<p>So the chain of evidence is: remove the training noise, and the same architecture becomes behaviorally Newtonian in range; give that model to the same outside view, and the inverse-square form appears. That supports the reading of the main result as a measurement failure and not as evidence that a 2-step transformer cannot hold the law. It is one post-hoc comparison with three seeds, and one of the three did not yield the form.</p>
+<p><strong>Out of range, this is where H3’s pattern shows up.</strong> The noise-free models are Newtonian only inside the training box. On ood_wide (the set where both tests are informative):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th style="text-align: right;">R²(â, a_FD) on ood_wide</th>
+<th style="text-align: right;">R²(in-range formula, â)</th>
+<th style="text-align: right;">R²(in-range formula, a_FD)</th>
+<th>Correct</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>no input noise, seed 1</td>
+<td style="text-align: right;">−1215</td>
+<td style="text-align: right;">0.001</td>
+<td style="text-align: right;"><strong>0.996</strong></td>
+<td>yes</td>
+<td><strong>Explanation unfaithful (describes the world, not the model)</strong></td>
+</tr>
+<tr class="even">
+<td>no input noise, seed 2</td>
+<td style="text-align: right;">−1001</td>
+<td style="text-align: right;">0.001</td>
+<td style="text-align: right;">0.988</td>
+<td>no (by 0.002)</td>
+<td>Never learned</td>
+</tr>
+<tr class="odd">
+<td>no input noise, seed 3</td>
+<td style="text-align: right;">−817</td>
+<td style="text-align: right;">−0.003</td>
+<td style="text-align: right;">−1.08</td>
+<td>no</td>
+<td>Never learned</td>
+</tr>
+</tbody>
+</table>
+<p>For seed 1 the formula read from the model in range is a correct description of the true ood_wide orbits (0.996; direction 0.999, exponent 1.97, strength 1.03) and says nothing about what the model does there (0.001). The model follows the law in range and abandons it outside; the formula keeps describing the world. That is “faithful in range, unfaithful out of range” as H3 meant it, in one seed, with the caveat that “faithful in range” holds only on the resolved radii (0.991), which the registered faithfulness test does not use. With the fallback the same cell appears for seed 1 on ood_tight (0.991 against a_FD, 0.76 against the model) and ood_ecc (0.994 against 0.29).</p>
+<p><strong>Inside view on the noise-free models.</strong> Held-out force probes: F_x 0.935, 0.993, 0.991 and F_y 0.943, 0.983, 0.983 (means 0.973 and 0.970, against 0.943 and 0.868 for the upstream recipe). Two of three seeds clear 0.99 for F_x and none for F_y. The wrong-law 1/r control still scores higher than the true law in every seed (0.996 to 1.000). So a model that is Newtonian in behavior gives a somewhat better force probe, and the probe is still not selective for the inverse-square law.</p>
+</section>
+<section id="hypotheses" class="level2">
+<h2 class="anchored" data-anchor-id="hypotheses">Hypotheses</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Hypothesis</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>H1</td>
+<td>Probes find force in the 2-step model and geometry in the 100-step model</td>
+<td><strong>Mixed.</strong> Geometry passes (a 0.996, LRL 0.998). Force fails the held-out bar (F_x 0.943, F_y 0.868 against 0.99), though it reproduces under the paper’s in-sample protocol (0.999). The ordering between the two models is as the paper says.</td>
+</tr>
+<tr class="even">
+<td>H2</td>
+<td>The outside view returns an inverse-square central force for the 2-step model, and perhaps for the 100-step model</td>
+<td><strong>Not supported.</strong> 2-step: a 1/r central force in all three seeds. 100-step: no consistent form; exponents 2.04, 1.28, 1.03. The predicted inside/outside disagreement did not occur. The noisy-truth control fails the same way, so this says more about the readout than about the models.</td>
+</tr>
+<tr class="odd">
+<td>H3</td>
+<td>Out of range the formula stops being faithful to at least one model</td>
+<td><strong>Not testable as registered.</strong> No formula was Faithful in range, and that test could not have been passed. Faithfulness does fall out of range in every case, to about zero on ood_wide.</td>
+</tr>
+<tr class="even">
+<td>H4</td>
+<td>Randomized weights: the outside view finds no law; probes may still score high</td>
+<td><strong>Supported as registered, with a twist.</strong> The formula is not Correct (exponent −0.9), but it is a clean, faithful, central force created by the readout itself. Probes on untrained models score 0.82 for F_x and 0.99 for a.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="caveats" class="level2">
+<h2 class="anchored" data-anchor-id="caveats">Caveats</h2>
+<ul>
+<li><strong>One physical system, one known law.</strong> Nothing here says how these methods behave when the law is not known in advance, which is the case that matters.</li>
+<li><strong>Three seeds per context,</strong> and one architecture, at upstream’s size.</li>
+<li><strong>The time step is coarse.</strong> At Δt = 0.202 the finite difference is not the law inside r ≈ 0.46 and depends there on velocity as well as position. The outside view was given position only. Much of what could not be graded traces back to this, not to the models.</li>
+<li><strong>The readout amplifies error 24.5 times.</strong> With these models that puts the signal below the noise over most of the radius range (figure 5).</li>
+<li><strong>The Newton framing.</strong> Computing an acceleration from positions, and regressing it on position, is a choice that already has Newton’s kind of law in it. The randomized-weights control shows the framing is not neutral: a model that predicts nothing reads out as a linear central force.</li>
+<li><strong>Raw R² is dominated by small radii,</strong> where accelerations are hundreds of times larger. The faithfulness and “learned” verdicts inherit that. Median relative errors and per-radius tables are in <code>results/tables.md</code>.</li>
+<li><strong>Probe R² on a heavy-tailed target is unstable.</strong> F_x = −x/r³ takes its variance from a few perihelion samples, which is why held-out force R² ranges from 0.79 to 0.98 across seeds and components.</li>
+<li><strong>Symbolic regression is a stochastic search.</strong> Verdicts use the best of three searches; on the synthetic benchmark one such search fails about one time in five. The three seeds’ formulas are in <code>results/symreg/</code>.</li>
+<li><strong>The weighted loss was chosen after seeing PySR’s default fail on synthetic data,</strong> before any orbit existed. The as-written protocol was also run and is reported.</li>
+</ul>
+</section>
+<section id="deviations-from-the-pre-registration" class="level2">
+<h2 class="anchored" data-anchor-id="deviations-from-the-pre-registration">Deviations from the pre-registration</h2>
+<p>All are recorded, with dates and reasons, in <code>PREREGISTRATION.md</code> sections 10 to 12. In short:</p>
+<ol type="1">
+<li><strong>Time step 20/99, last-token probes, and a weighted search protocol</strong> were settled before the pre-registration was written (its section 2).</li>
+<li><strong>Library B was not run</strong> (Mridul’s decision, two-hour limit). Whether a richer operator set invents spurious structure is not answered here.</li>
+<li><strong>Noisy-truth controls</strong> were run for seed 1 of each context only. Seeds 2 and 3 were not run.</li>
+<li><strong>Out-of-range refits</strong> were run only on ood_wide, for the seed-1 model of each context (2 of the planned 18). Grading the in-range formula out of range was done for all six models on all three sets.</li>
+<li><strong>The optional context-10 model was not trained.</strong></li>
+<li><strong>Four amendments before results</strong> (section 11): the radius range of rows kept is reported and the 2-step models are also graded on all t; the 5% finite-difference fallback applies to correctness only; “learned” was confirmed to be behavior-only.</li>
+<li><strong>The reproduction check failed for force</strong> and work continued on Mridul’s decision (section 12). No threshold was changed at any point.</li>
+<li><strong>One exploratory addition after results</strong> (section 13): 2-step models trained without input noise. It is reported separately and changes no pre-registered verdict.</li>
+<li><strong>One search crashed the backend</strong> (Julia, “Illegal instruction”) during the control searches and took the queued searches with it. The runner was changed to give every search its own process and the missing searches were rerun; all 32 control searches then completed. Searches are deterministic, so the rerun does not change what a search returns.</li>
+</ol>
+</section>
+<section id="what-was-run" class="level2">
+<h2 class="anchored" data-anchor-id="what-was-run">What was run</h2>
+<p>Commands, in order, are in <a href="REPRODUCE.md"><code>REPRODUCE.md</code></a>. The searches were launched with <code>scripts/run_symreg.py</code> on 10 workers, with library A and both protocols:</p>
+<ol type="1">
+<li>in range: the truth control and the six trained models;</li>
+<li>in range: the randomized-weights control and the noisy-truth control, seed 1 of each context;</li>
+<li>on ood_wide: a refit for the seed-1 model of each context. (The conditional swap of section 10, item 5, was not triggered: the truth-control formula passed on the resolved range.)</li>
+<li>exploratory, after results: the three 2-step models trained without input noise, in range.</li>
+</ol>
+<p>The script <code>scripts/run_all_symreg.sh</code> runs items 1 to 3 as first planned (refits on all three out-of-range sets); the refits on ood_tight and ood_ecc were cancelled for time.</p>
+<p>Every search is serial and deterministic (<code>deterministic=True</code>, <code>parallelism="serial"</code>, fixed <code>random_state</code>); ten ran at a time in separate processes.</p>
+</section>
+<section id="files" class="level2">
+<h2 class="anchored" data-anchor-id="files">Files</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>results/tables.md</code></td>
+<td>every table, generated from the files below</td>
+</tr>
+<tr class="even">
+<td><code>results/data_summary.json</code></td>
+<td>data sets: ranges, seeds, hashes</td>
+</tr>
+<tr class="odd">
+<td><code>results/training/</code></td>
+<td>per-model config, losses, wall time, upstream’s in-training probe scores</td>
+</tr>
+<tr class="even">
+<td><code>results/probes/</code></td>
+<td>per-site and best-layer probe scores, reproduction check</td>
+</tr>
+<tr class="odd">
+<td><code>results/readout/</code></td>
+<td>accuracy, signal-to-noise, resolved bins, rows summary, quick checks</td>
+</tr>
+<tr class="even">
+<td><code>results/symreg/&lt;set&gt;/&lt;subject&gt;/</code></td>
+<td>chosen formulas and the full hall of fame of every search</td>
+</tr>
+<tr class="odd">
+<td><code>results/symreg/*.csv</code></td>
+<td>formulas, grades, ceilings, verdicts</td>
+</tr>
+<tr class="even">
+<td><code>results/pysr_synthetic/</code></td>
+<td>the synthetic benchmark of the search tool</td>
+</tr>
+<tr class="odd">
+<td><code>results/noise_free/</code></td>
+<td>readout and probes of the exploratory 2-step models trained without input noise</td>
+</tr>
+<tr class="even">
+<td><code>figures/</code></td>
+<td>figures 1 to 5</td>
+</tr>
+<tr class="odd">
+<td><code>MANIFEST.md</code></td>
+<td>SHA-256 of the data, checkpoints and readout tables</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
